@@ -21,7 +21,7 @@
 
 </head>
 <body class="authentication-bg pb-0">
-@if($errors->any())
+{{-- @if($errors->any())
   <div class="alert alert-danger">
     <ul class="mb-0">
       @foreach($errors->all() as $error)
@@ -29,7 +29,7 @@
       @endforeach
     </ul>
   </div>
-@endif
+@endif --}}
 
     <div class="auth-fluid">
         <!--Auth fluid left content -->
