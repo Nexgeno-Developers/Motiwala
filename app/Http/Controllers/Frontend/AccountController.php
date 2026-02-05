@@ -160,6 +160,7 @@ class AccountController extends Controller
         $info = DB::table('users')
             ->select([
                 'redemptions.id',
+                'redemptions.installment_amount as initial_installment_amount',
                 'users.created_at',
                 'redemptions.plan_id',
                 'users.installment_amount',
@@ -1955,6 +1956,9 @@ class AccountController extends Controller
             'plan_id' => $user_plan_Details,
             'maturity_date_start' => $maturity_date_start,
             'maturity_date_end' => $maturity_date_end,
+
+            'installment_amount' => $amount,
+
             // 'total_receivable_amount' => $amount + ($amount * 0.075),
             'status' => '1',
             'esign' => $esign,

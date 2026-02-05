@@ -114,7 +114,7 @@
                                                 Plan Name : @if($info->status == 1) {{ ucfirst($info->name) }} @else {{ ucfirst($close_plan_name) }} @endif
                                             </p>
                                             <p class="card-text">
-                                                Installment Amount : {{ $info->installment_amount }}
+                                                Installment Amount : {{ $info->initial_installment_amount }}
                                             </p>
                                             <p class="card-text">
                                                 Plan Status : @if($info->status == 1) Active
