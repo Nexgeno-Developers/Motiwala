@@ -18,7 +18,7 @@
 
 
     <main class="main" >
-        <section class="openaccount pt-md-5 pt-3 pb-md-5 pb-5">
+        <section class="openaccount pt-md-5 pt-3 pb-md-5 pb-5 openaccount_height">
             <div class="container">
                 <div class="row">
 
