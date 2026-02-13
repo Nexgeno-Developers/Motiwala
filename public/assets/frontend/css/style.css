@@ -1584,11 +1584,11 @@ body .userlogin_box {
 .after_login_body .privay_policy,
 .after_login_body .faq_section,
 .after_login_body .reset_pass {
-    height: 95vh;
+    min-height: 95vh;
 }
 
 .openaccount_height {
-    height: 94.5vh;
+    min-height: 94.5vh;
 }
 
 /* .old_sheme_closure .container, .privay_policy .container, .pay_installments .container, .faq_section .container,
