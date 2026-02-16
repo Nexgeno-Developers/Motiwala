@@ -259,7 +259,59 @@
         $('#otp form').on('submit', function(event){
 
             var form = $(this);
-            ajax_form_submit(event, form);
+            
+            if (form.valid()) {
+                event.preventDefault();
+
+                var button = $(form).find('button[type="submit"]').html();
+                $(form).find('button[type="submit"]').html('please wait... <i class="las la-spinner la-spin"></i>');
+                $(form).find('button[type="submit"]').css('pointer-events', 'none');
+                
+                $.ajax({
+                    url: $(form).attr('action'),
+                    type: "POST",
+                    data: $(form).serialize(),
+                    success: function (response) {
+                        var rm = response.response_message || response;
+                        
+                        // Check if user has existing plan
+                        if(rm.response == 'existing_plan') {
+                            $(form).find('button[type="submit"]').html(button);
+                            $(form).find('button[type="submit"]').css('pointer-events', 'inherit');
+                            
+                            // Show popup with plan details
+                            showExistingPlanPopup(rm.plans, rm.user_id, rm.redirect_url);
+                        } else if(rm.response == 'success') {
+                            toastr.success(rm.message, rm.response);
+                            if (rm.url) {
+                                setTimeout(function () {
+                                    window.location.href = rm.url;
+                                }, 800);
+                            } else {
+                                setTimeout(function() {
+                                    location.reload();
+                                }, 1500);
+                            }
+                        } else {
+                            $(form).find('button[type="submit"]').html(button);
+                            $(form).find('button[type="submit"]').css('pointer-events', 'inherit');
+                            toastr.error(rm.message, rm.response);
+                        }
+                    },
+                    error: function(xhr, status, error) {
+                        $(form).find('button[type="submit"]').html(button);
+                        $(form).find('button[type="submit"]').css('pointer-events', 'inherit');
+                        toastr.error('Something went wrong. Please try again.', 'Error');
+                    }
+                });
+            } else {
+                var errors = form.validate().errorMap;
+                var errorMessage = '';
+                $.each(errors, function(key, value) {
+                    errorMessage += value + '<br>';
+                });
+                toastr.error('Please fill the Mandatory fields ' + errorMessage, 'Error');
+            }
 
         });
     /*--------------------- verify-otp------------------*/    
@@ -597,5 +649,118 @@
             });
         </script>
     @endif
+
+    <!-- Existing Plan Popup Modal -->
+    <div class="modal fade" id="existingPlanModal" tabindex="-1" aria-labelledby="existingPlanModalLabel" aria-hidden="true" data-bs-backdrop="static" data-bs-keyboard="false">
+        <div class="modal-dialog modal-dialog-centered modal-lg">
+            <div class="modal-content" style="border-radius: 15px; overflow: hidden; border: none;">
+                <div class="modal-header" style="background: linear-gradient(135deg, #b8860b, #f2c94c); border: none; padding: 25px 30px;">
+                    <h5 class="modal-title" id="existingPlanModalLabel" style="color: #fff; font-size: 24px; font-weight: 600;">
+                        <i class="las la-info-circle"></i> You Already Have a Plan
+                    </h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body" style="padding: 30px;">
+                    <div class="alert alert-info" style="background: #e7f3ff; border-left: 4px solid #b8860b; border-radius: 8px; padding: 15px; margin-bottom: 25px;">
+                        <strong style="color: #b8860b;">Notice:</strong> You already have a plan registered with Motiwala Jewels. Below are your plan details.
+                    </div>
+
+                    <div id="planDetailsContainer">
+                        <!-- Plan details will be inserted here dynamically -->
+                    </div>
+
+                    <div class="text-center mt-4" style="padding-top: 20px; border-top: 2px solid #f0f0f0;">
+                        <p style="color: #666; font-size: 16px; margin-bottom: 20px;">
+                            <strong>Want to purchase a new plan?</strong><br>
+                            Click the button below to continue with a new plan purchase.
+                        </p>
+                        <button type="button" class="btn btn-primary btn-lg" id="purchaseNewPlanBtn" style="background: linear-gradient(135deg, #b8860b, #d4a017); border: none; padding: 12px 40px; border-radius: 30px; font-weight: 600; font-size: 16px; box-shadow: 0 4px 15px rgba(184,134,11,0.3);">
+                            <i class="las la-shopping-cart"></i> Purchase New Plan
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function showExistingPlanPopup(plans, userId, redirectUrl) {
+            var planHtml = '<div class="row">';
+            
+            plans.forEach(function(plan, index) {
+                var statusBadge = plan.status_code == 1 
+                    ? '<span class="badge bg-success" style="padding: 6px 12px; font-size: 13px;">Active</span>'
+                    : '<span class="badge bg-secondary" style="padding: 6px 12px; font-size: 13px;">Closed</span>';
+                
+                planHtml += '<div class="col-md-12 mb-3">';
+                planHtml += '<div class="card" style="border: 1px solid #e0e0e0; border-radius: 10px; box-shadow: 0 2px 8px rgba(0,0,0,0.08);">';
+                planHtml += '<div class="card-body" style="padding: 20px;">';
+                planHtml += '<div class="d-flex justify-content-between align-items-start mb-2">';
+                planHtml += '<h6 class="card-title mb-0" style="color: #b8860b; font-size: 18px; font-weight: 600;">' + plan.plan_name + '</h6>';
+                planHtml += statusBadge;
+                planHtml += '</div>';
+                planHtml += '<div class="plan-details mt-3">';
+                planHtml += '<p class="mb-2" style="color: #555; font-size: 14px;"><strong>Start Date:</strong> ' + plan.start_date + '</p>';
+                
+                if(plan.status_code == 0 && plan.closing_date) {
+                    planHtml += '<p class="mb-2" style="color: #555; font-size: 14px;"><strong>Closing Date:</strong> ' + plan.closing_date + '</p>';
+                    if(plan.closing_amount) {
+                        planHtml += '<p class="mb-0" style="color: #555; font-size: 14px;"><strong>Closing Amount:</strong> ' + plan.closing_amount + '</p>';
+                    }
+                } else {
+                    planHtml += '<p class="mb-0" style="color: #555; font-size: 14px;"><strong>Installment Period:</strong> ' + plan.installment_period + ' months</p>';
+                }
+                
+                planHtml += '</div>';
+                planHtml += '</div>';
+                planHtml += '</div>';
+                planHtml += '</div>';
+            });
+            
+            planHtml += '</div>';
+            
+            $('#planDetailsContainer').html(planHtml);
+            
+            // Store user_id and redirect_url in button data attributes
+            $('#purchaseNewPlanBtn').data('user-id', userId).data('redirect-url', redirectUrl);
+            
+            // Show modal
+            var modal = new bootstrap.Modal(document.getElementById('existingPlanModal'));
+            modal.show();
+        }
+
+        // Handle purchase new plan button click
+        $(document).on('click', '#purchaseNewPlanBtn', function() {
+            var userId = $(this).data('user-id');
+            var redirectUrl = $(this).data('redirect-url');
+            var button = $(this);
+            
+            button.html('<i class="las la-spinner la-spin"></i> Logging in...').prop('disabled', true);
+            
+            $.ajax({
+                url: '{{ route("account.auto.login.redirect") }}',
+                type: 'POST',
+                data: {
+                    _token: '{{ csrf_token() }}',
+                    user_id: userId
+                },
+                success: function(response) {
+                    if(response.status == 'success') {
+                        toastr.success(response.message, 'Success');
+                        setTimeout(function() {
+                            window.location.href = redirectUrl;
+                        }, 800);
+                    } else {
+                        button.html('<i class="las la-shopping-cart"></i> Purchase New Plan').prop('disabled', false);
+                        toastr.error(response.message, 'Error');
+                    }
+                },
+                error: function(xhr, status, error) {
+                    button.html('<i class="las la-shopping-cart"></i> Purchase New Plan').prop('disabled', false);
+                    toastr.error('Something went wrong. Please try again.', 'Error');
+                }
+            });
+        });
+    </script>
 
 @endsection

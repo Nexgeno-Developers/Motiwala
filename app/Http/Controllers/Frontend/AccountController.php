@@ -142,6 +142,46 @@ class AccountController extends Controller
         return view('frontend.pages.admin.new_plan_purchase.index');
     }
 
+    /**
+     * Auto-login user and redirect to new plan purchase page.
+     * Used when user with existing plan wants to purchase a new plan.
+     */
+    public function auto_login_redirect(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'user_id' => 'required|integer|exists:users,id',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Invalid request'
+            ], 200);
+        }
+
+        $user = User::find($request->user_id);
+        
+        if (!$user) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'User not found'
+            ], 200);
+        }
+
+        // Auto-login the user
+        Auth::guard('web')->login($user);
+        Session::put('user_id', $user->id);
+        
+        // Clear any enrollment session data
+        session()->forget(['step', 'otp_timestamp', 'phone', 'temp_user_id', 'otp', 'aadhar_no']);
+
+        return response()->json([
+            'status' => 'success',
+            'message' => 'Login successful',
+            'redirect_url' => route('account.new.plan.page')
+        ], 200);
+    }
+
     public function pay_installments(){
 
         $info = DB::table('redemptions')
@@ -777,11 +817,52 @@ class AccountController extends Controller
                 }
             }
 
+            // Check if user has existing plans (active or closed)
+            $user = DB::table('users')->where('phone', $phone)->first(['id', 'fullname', 'email', 'password']);
+            
+            if ($user) {
+                // Check for existing plans (active or closed)
+                $existingPlans = DB::table('redemptions')
+                    ->join('plans', 'redemptions.plan_id', '=', 'plans.id')
+                    ->where('redemptions.user_id', $user->id)
+                    ->select(
+                        'redemptions.id',
+                        'redemptions.status as plan_status',
+                        'redemptions.created_at as plan_start_date',
+                        'redemptions.closing_date',
+                        'redemptions.closing_amount',
+                        'plans.name as plan_name',
+                        'plans.installment_period'
+                    )
+                    ->orderBy('redemptions.id', 'desc')
+                    ->get();
 
-            $user = DB::table('users')->where('phone', $phone)->get(['id'])->first();
+                if ($existingPlans->isNotEmpty()) {
+                    // User has existing plans - return plan details for popup
+                    $planDetails = [];
+                    foreach ($existingPlans as $plan) {
+                        $planDetails[] = [
+                            'plan_name' => $plan->plan_name,
+                            'status' => $plan->plan_status == 1 ? 'Active' : 'Closed',
+                            'status_code' => $plan->plan_status,
+                            'start_date' => date('d M Y', strtotime($plan->plan_start_date)),
+                            'closing_date' => $plan->closing_date ? date('d M Y', strtotime($plan->closing_date)) : null,
+                            'closing_amount' => $plan->closing_amount,
+                            'installment_period' => $plan->installment_period,
+                        ];
+                    }
+
+                    $rsp_msg['response'] = 'existing_plan';
+                    $rsp_msg['message'] = 'You already have a plan registered with us.';
+                    $rsp_msg['user_id'] = $user->id;
+                    $rsp_msg['plans'] = $planDetails;
+                    $rsp_msg['redirect_url'] = route('account.new.plan.page');
+
+                    return $rsp_msg;
+                }
+            }
 
             if (empty($user)) {
-
                 $userId = DB::table('users')->insertGetId([
                     'accept_term' => 1,
                     'phone' => $phone,

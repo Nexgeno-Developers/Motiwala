@@ -36,7 +36,17 @@ class SmsController extends Controller
         $msg = rawurlencode("Your $installment installment of $amount has been successfully completed. Thank you for choosing Motiwala Jewels");
         $phone = '91'.$phone;
         $this->sms_trigger_smsgatewayhub2($phone, $msg);
-    }  
+    }
+
+    /**
+     * SMS when plan is closed. Short and crisp.
+     */
+    public function smsgatewayhub_plan_closed($phone, $planName, $receivedAtClosing)
+    {
+        $msg = rawurlencode("Plan \"$planName\" closed successfully. Received: $receivedAtClosing. Thank you - Motiwala Jewels");
+        $phone = '91' . $phone;
+        $this->sms_trigger_smsgatewayhub2($phone, $msg);
+    }
     
     
     public function sms_trigger_smsgatewayhub2($phone, $msg)
@@ -224,6 +234,22 @@ class SmsController extends Controller
         ];
 
         $result = send_Whatsapp_Notification($phone,$template_name,$dynmice);
+    }
+
+    /**
+     * WhatsApp (WATI) when plan is closed. Short and crisp.
+     * WATI template: hv_plan_closed_01 with params: name, plan_name, received, date
+     */
+    public function wati_plan_closed($phone = null, $name = null, $planName = null, $receivedAtClosing = null, $closingDate = null)
+    {
+        $template_name = 'hv_plan_closed_01';
+        $dynmice = [
+            ['name' => 'name', 'value' => $name ?? 'Customer'],
+            ['name' => 'plan_name', 'value' => $planName ?? ''],
+            ['name' => 'received', 'value' => $receivedAtClosing ?? ''],
+            ['name' => 'date', 'value' => $closingDate ?? date('d M Y')],
+        ];
+        return send_Whatsapp_Notification($phone, $template_name, $dynmice);
     }
 
 //----------------------------------------- incompleted registration config --------------------------------------//
@@ -521,6 +547,387 @@ public function incomplete_registration_msg()
 
 
         sendEmail($recipient, $subject, $body);
+    }
+
+    /**
+     * Send closing plan confirmation email with user details, closing details, and installment table.
+     *
+     * @param string $email Customer email
+     * @param string $customerName Customer full name
+     * @param string $planName Plan name
+     * @param string $closingDate Closing date (Y-m-d)
+     * @param string $reasonForClosing Reason/remark for closing
+     * @param string $receivedAtClosing Received gold/amount text (e.g. "Gold 2.5 gm at Amount 15000" or "15000")
+     * @param string $goldOrProfitColumnLabel Table column label: "Profit Amount" (plan_id 1) or "Reserved Gold (22K)" (plan_id 2)
+     * @param array $installmentRows Table rows: [['sr_no','receipt_date','due_date','installment_no','installment_amount','gold_or_profit','payment_type'], ...]
+     */
+    public function email_close_plan_successful(
+        $email,
+        $customerName,
+        $planName,
+        $closingDate,
+        $reasonForClosing,
+        $receivedAtClosing,
+        $goldOrProfitColumnLabel,
+        array $installmentRows
+    ) {
+        $recipient = $email;
+        $subject = 'Your plan "' . $planName . '" has been closed – Motiwala Jewels';
+
+        $body = view('frontend.emails.close_plan_success', [
+            'customerName'           => $customerName,
+            'planName'              => $planName,
+            'closingDate'           => $closingDate,
+            'reasonForClosing'      => $reasonForClosing,
+            'receivedAtClosing'     => $receivedAtClosing,
+            'goldOrProfitColumnLabel' => $goldOrProfitColumnLabel,
+            'installmentRows'       => $installmentRows,
+        ])->render();
+
+        sendEmail($recipient, $subject, $body);
+    }
+
+    /**
+     * Promotional email after plan closing - encourages new plan purchase.
+     */
+    public function email_promote_new_plan($email, $customerName, $planName, $daysSinceClosing, $promotionType = '15days')
+    {
+        $recipient = $email;
+        $subject = $promotionType === '15days' 
+            ? 'Special Offer: Start Your Next Journey with Motiwala Jewels'
+            : 'Exclusive Offer: Begin a New Plan with Motiwala Jewels';
+
+        $body = view('frontend.emails.promote_new_plan', [
+            'customerName' => $customerName,
+            'planName' => $planName,
+            'daysSinceClosing' => $daysSinceClosing,
+            'promotionType' => $promotionType,
+        ])->render();
+
+        sendEmail($recipient, $subject, $body);
+    }
+
+    /**
+     * SMS promotional message after plan closing.
+     */
+    public function smsgatewayhub_promote_new_plan($phone, $customerName, $planName, $promotionType = '15days')
+    {
+        $message = $promotionType === '15days'
+            ? "Hi $customerName! It's been 15 days since your plan \"$planName\" closed. Start a new plan today and continue your savings journey! Visit treasure.motiwalajewels.in - Motiwala Jewels"
+            : "Hi $customerName! It's been a month since your plan \"$planName\" closed. Don't miss out! Start a new plan now with exclusive benefits. Visit treasure.motiwalajewels.in - Motiwala Jewels";
+        
+        $msg = rawurlencode($message);
+        $phone = '91' . $phone;
+        //$this->sms_trigger_smsgatewayhub2($phone, $msg);
+    }
+
+    /**
+     * WATI promotional message after plan closing.
+     * Template: hv_promote_new_plan_15d (for 15 days) or hv_promote_new_plan_30d (for 30 days)
+     */
+    public function wati_promote_new_plan($phone = null, $name = null, $planName = null, $promotionType = '15days')
+    {
+        $template_name = $promotionType === '15days' ? 'hv_promote_new_plan_15d' : 'hv_promote_new_plan_30d';
+        $dynmice = [
+            ['name' => 'name', 'value' => $name ?? 'Customer'],
+            ['name' => 'plan_name', 'value' => $planName ?? ''],
+        ];
+        //return send_Whatsapp_Notification($phone, $template_name, $dynmice);
+        return true; // Commented out actual sending for testing purposes
+    }
+
+    /**
+     * Cron function: Send promotional notifications (email, SMS, WATI) 
+     * to customers 15 days and 30 days after plan closing.
+     * 
+     * Run this daily via cron job.
+     * Only queries plans closed within the last month (today to 30 days ago).
+     * Calculates dynamically which notification to send (15-day or 30-day).
+     * Optimized with chunking to prevent memory/CPU overload.
+     * 
+     * Access via: /cron_closed_plan_promotional_notifications
+     */
+    public function closed_plan_promotional_notifications()
+    {
+        $today = Carbon::now();
+        $oneMonthAgo = Carbon::now()->subDays(30);
+        
+        $processedCount = 0;
+        $emailSent = 0;
+        $smsSent = 0;
+        $watiSent = 0;
+        $errors = [];
+        
+        // Only query plans closed within the last month (from today to 30 days ago)
+        // This ensures we only process recent closed plans, not all historical data
+        DB::table('redemptions')
+            ->select([
+                'redemptions.id',
+                'redemptions.user_id',
+                'redemptions.plan_id',
+                'redemptions.closing_date',
+                'users.fullname',
+                'users.email',
+                'users.phone',
+                'plans.name as plan_name'
+            ])
+            ->join('users', 'redemptions.user_id', '=', 'users.id')
+            ->leftJoin('plans', 'redemptions.plan_id', '=', 'plans.id')
+            ->where('redemptions.status', 0) // Closed plans only
+            ->whereNotNull('redemptions.closing_date')
+            ->whereBetween('redemptions.closing_date', [$oneMonthAgo->format('Y-m-d'), $today->format('Y-m-d')])
+            ->where(function ($query) {
+                // Must have at least email or phone
+                $query->whereNotNull('users.email')
+                      ->orWhereNotNull('users.phone');
+            })
+            ->orderBy('redemptions.id')
+            ->chunk(50, function ($redemptions) use ($today, &$processedCount, &$emailSent, &$smsSent, &$watiSent, &$errors) {
+                foreach ($redemptions as $redemption) {
+                    try {
+                        $closingDate = Carbon::parse($redemption->closing_date);
+                        $daysSinceClosing = $closingDate->diffInDays($today);
+                        
+                        // Only send notifications on exact 15th or 30th day
+                        // Since cron runs daily, this ensures each notification is sent only once
+                        if ($daysSinceClosing != 15 && $daysSinceClosing != 30) {
+                            var_dump("Skipping redemption ID {$redemption->id} - closed {$daysSinceClosing} days ago");
+                            continue;
+                        }
+                        
+                        $processedCount++;
+                        $promotionType = $daysSinceClosing == 15 ? '15days' : '30days';
+                        $planName = $redemption->plan_name ?? 'Your Plan';
+                        $customerName = $redemption->fullname ?? 'Customer';
+
+                        // Send email if available
+                        if (!empty($redemption->email)) {
+                            $this->email_promote_new_plan(
+                                $redemption->email,
+                                $customerName,
+                                $planName,
+                                $daysSinceClosing,
+                                $promotionType
+                            );
+                            $emailSent++;
+                        }
+
+                        // Send SMS and WATI if phone available
+                        if (!empty($redemption->phone)) {
+                            $this->smsgatewayhub_promote_new_plan(
+                                $redemption->phone,
+                                $customerName,
+                                $planName,
+                                $promotionType
+                            );
+                            $smsSent++;
+                            
+                            $this->wati_promote_new_plan(
+                                $redemption->phone,
+                                $customerName,
+                                $planName,
+                                $promotionType
+                            );
+                            $watiSent++;
+                        }
+
+                    } catch (\Exception $e) {
+                        // Log error but continue processing other records
+                        $errors[] = "Error processing redemption ID {$redemption->id}: " . $e->getMessage();
+                        continue;
+                    }
+                }
+            });
+        
+        // Return summary for manual testing
+        $result = [
+            'status' => 'completed',
+            'date' => $today->format('Y-m-d H:i:s'),
+            'processed' => $processedCount,
+            'email_sent' => $emailSent,
+            'sms_sent' => $smsSent,
+            'wati_sent' => $watiSent,
+            'errors' => $errors
+        ];
+        
+        // If accessed via web route, return JSON response
+        if (request()->wantsJson() || request()->is('cron_*')) {
+            return response()->json($result);
+        }
+        
+        // Otherwise return formatted output
+        return "Promotional Notifications Cron Job Completed\n" .
+               "Date: {$result['date']}\n" .
+               "Processed: {$result['processed']}\n" .
+               "Email Sent: {$result['email_sent']}\n" .
+               "SMS Sent: {$result['sms_sent']}\n" .
+               "WATI Sent: {$result['wati_sent']}\n" .
+               (count($errors) > 0 ? "Errors: " . count($errors) . "\n" : "No errors\n");
+    }
+
+    /**
+     * Birthday promotional email - wishes happy birthday and encourages new plan purchase.
+     */
+    public function email_birthday_promotion($email, $customerName, $age = null)
+    {
+        $recipient = $email;
+        $subject = '🎉 Happy Birthday ' . $customerName . '! Special Offer from Motiwala Jewels';
+
+        $body = view('frontend.emails.birthday_promotion', [
+            'customerName' => $customerName,
+            'age' => $age,
+        ])->render();
+
+        sendEmail($recipient, $subject, $body);
+    }
+
+    /**
+     * SMS birthday promotional message.
+     */
+    public function smsgatewayhub_birthday_promotion($phone, $customerName)
+    {
+        $message = "🎉 Happy Birthday $customerName! On your special day, start a new savings plan with Motiwala Jewels and secure your future. Visit treasure.motiwalajewels.in - Motiwala Jewels";
+        $msg = rawurlencode($message);
+        $phone = '91' . $phone;
+        //$this->sms_trigger_smsgatewayhub2($phone, $msg);
+    }
+
+    /**
+     * WATI birthday promotional message.
+     * Template: hv_birthday_promotion with params: name
+     */
+    public function wati_birthday_promotion($phone = null, $name = null)
+    {
+        $template_name = 'hv_birthday_promotion';
+        $dynmice = [
+            ['name' => 'name', 'value' => $name ?? 'Customer'],
+        ];
+        // return send_Whatsapp_Notification($phone, $template_name, $dynmice);
+        return true; // Commented out actual sending for testing purposes
+    }
+
+    /**
+     * Cron function: Send birthday wishes and promotional notifications (email, SMS, WATI)
+     * to customers on their birthday.
+     * 
+     * Run this daily via cron job.
+     * Queries users with birthdays matching today's date (month and day).
+     * Handles leap year birthdays (Feb 29) gracefully.
+     * Optimized with chunking to prevent memory/CPU overload.
+     * 
+     * Access via: /cron_birthday_notifications
+     */
+    public function birthday_notifications()
+    {
+        $today = Carbon::now();
+        $todayMonth = $today->format('m');
+        $todayDay = $today->format('d');
+        
+        $processedCount = 0;
+        $emailSent = 0;
+        $smsSent = 0;
+        $watiSent = 0;
+        $errors = [];
+        
+        // Query users with birthdays matching today (month and day)
+        // Join with userdetails to get dob field
+        DB::table('users')
+            ->select([
+                'users.id',
+                'users.fullname',
+                'users.email',
+                'users.phone',
+                'userdetails.dob'
+            ])
+            ->join('userdetails', 'users.id', '=', 'userdetails.user_id')
+            ->whereNotNull('userdetails.dob')
+            ->where(function ($query) use ($todayMonth, $todayDay, $today) {
+                // Match month and day
+                $query->whereRaw("MONTH(userdetails.dob) = ?", [$todayMonth])
+                      ->whereRaw("DAY(userdetails.dob) = ?", [$todayDay]);
+                
+                // Handle leap year birthdays (Feb 29) - if today is Feb 28 and not a leap year,
+                // also send to people born on Feb 29
+                if ($todayMonth == '02' && $todayDay == '28' && !$today->isLeapYear()) {
+                    $query->orWhere(function ($q) {
+                        $q->whereRaw("MONTH(userdetails.dob) = 02")
+                          ->whereRaw("DAY(userdetails.dob) = 29");
+                    });
+                }
+            })
+            ->where(function ($query) {
+                // Must have at least email or phone
+                $query->whereNotNull('users.email')
+                      ->orWhereNotNull('users.phone');
+            })
+            ->where('users.role_id', 0) // Only customers, not admins
+            ->orderBy('users.id')
+            ->chunk(50, function ($users) use ($today, &$processedCount, &$emailSent, &$smsSent, &$watiSent, &$errors) {
+                foreach ($users as $user) {
+                    try {
+                        $dob = Carbon::parse($user->dob);
+                        $age = $dob->diffInYears($today);
+                        $customerName = $user->fullname ?? 'Customer';
+                        
+                        $processedCount++;
+
+                        // Send email if available
+                        if (!empty($user->email)) {
+                            $this->email_birthday_promotion(
+                                $user->email,
+                                $customerName,
+                                $age
+                            );
+                            $emailSent++;
+                        }
+
+                        // Send SMS and WATI if phone available
+                        if (!empty($user->phone)) {
+                            $this->smsgatewayhub_birthday_promotion(
+                                $user->phone,
+                                $customerName
+                            );
+                            $smsSent++;
+                            
+                            $this->wati_birthday_promotion(
+                                $user->phone,
+                                $customerName
+                            );
+                            $watiSent++;
+                        }
+
+                    } catch (\Exception $e) {
+                        // Log error but continue processing other records
+                        $errors[] = "Error processing user ID {$user->id}: " . $e->getMessage();
+                        continue;
+                    }
+                }
+            });
+        
+        // Return summary for manual testing
+        $result = [
+            'status' => 'completed',
+            'date' => $today->format('Y-m-d H:i:s'),
+            'processed' => $processedCount,
+            'email_sent' => $emailSent,
+            'sms_sent' => $smsSent,
+            'wati_sent' => $watiSent,
+            'errors' => $errors
+        ];
+        
+        // If accessed via web route, return JSON response
+        if (request()->wantsJson() || request()->is('cron_*')) {
+            return response()->json($result);
+        }
+        
+        // Otherwise return formatted output
+        return "Birthday Notifications Cron Job Completed\n" .
+               "Date: {$result['date']}\n" .
+               "Processed: {$result['processed']}\n" .
+               "Email Sent: {$result['email_sent']}\n" .
+               "SMS Sent: {$result['sms_sent']}\n" .
+               "WATI Sent: {$result['wati_sent']}\n" .
+               (count($errors) > 0 ? "Errors: " . count($errors) . "\n" : "No errors\n");
     }
     
     

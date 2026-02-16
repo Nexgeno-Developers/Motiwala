@@ -645,12 +645,107 @@ class CustomerController extends Controller
             'status' => 0,
         ]);
 
+        $this->sendClosePlanEmail((int) $id, (int) $redemptionsid, $request->input('closing_amount'));
+
         $response = [
             'status' => true,
             'notification' => 'Plan Close successfully!',
         ];
 
         return response()->json($response);
+    }
+
+    /**
+     * Build and send closing plan notifications: email, SMS, and WATI (WhatsApp).
+     */
+    protected function sendClosePlanEmail(int $userId, int $redemptionId, string $closingAmountStored): void
+    {
+        $user = DB::table('users')->where('id', $userId)->first(['email', 'fullname', 'phone']);
+        if (!$user) {
+            return;
+        }
+
+        $redemption = DB::table('redemptions')
+            ->where('id', $redemptionId)
+            ->where('user_id', $userId)
+            ->first(['plan_id', 'closing_date', 'closing_remark', 'closing_amount']);
+        if (!$redemption) {
+            return;
+        }
+
+        $plan = DB::table('plans')->where('id', $redemption->plan_id)->first(['name']);
+        $planName = $plan ? $plan->name : 'N/A';
+        $closingDateFormatted = date('d M Y', strtotime($redemption->closing_date));
+        $receivedAtClosing = $closingAmountStored ?: $redemption->closing_amount;
+
+        $smsController = new SmsController();
+
+        if (!empty($user->email)) {
+            $redemptionItems = DB::table('redemption_items')
+                ->where('redemption_id', $redemptionId)
+                ->whereIn('status', ['paid', 'request_approval'])
+                ->orderBy('installment_no')
+                ->get();
+
+            $isProfitPlan = (int) $redemption->plan_id === 1;
+            $installmentRows = [];
+            $sr = 1;
+            foreach ($redemptionItems as $item) {
+                $tx = $item->transaction_id
+                    ? DB::table('transactions')->where('id', $item->transaction_id)->value('payment_type')
+                    : null;
+                $paymentLabel = $this->paymentTypeLabel($tx);
+                $goldOrProfit = $isProfitPlan
+                    ? ($item->receivable_amount ?? '-')
+                    : (gold_prifix($item->receivable_gold ?? null));
+                $installmentRows[] = [
+                    'sr_no' => $sr++,
+                    'receipt_date' => $item->receipt_date ? date('d M Y', strtotime($item->receipt_date)) : '-',
+                    'due_date' => date('d M Y', strtotime($item->due_date_start)),
+                    'installment_no' => $item->installment_no,
+                    'installment_amount' => $item->installment_amount,
+                    'gold_or_profit' => $goldOrProfit,
+                    'payment_type' => $paymentLabel,
+                ];
+            }
+            $goldOrProfitColumnLabel = (int) $redemption->plan_id === 1 ? 'Profit Amount' : 'Reserved Gold (22K)';
+
+            $smsController->email_close_plan_successful(
+                $user->email,
+                $user->fullname ?? 'Customer',
+                $planName,
+                $closingDateFormatted,
+                $redemption->closing_remark ?? '-',
+                $receivedAtClosing,
+                $goldOrProfitColumnLabel,
+                $installmentRows
+            );
+        }
+
+        if (!empty($user->phone)) {
+            // $smsController->smsgatewayhub_plan_closed($user->phone, $planName, $receivedAtClosing);
+            // $smsController->wati_plan_closed(
+            //     $user->phone,
+            //     $user->fullname ?? 'Customer',
+            //     $planName,
+            //     $receivedAtClosing,
+            //     $closingDateFormatted
+            // );
+        }
+    }
+
+    /**
+     * Map transaction payment_type to display label.
+     */
+    protected function paymentTypeLabel(?string $paymentType): string
+    {
+        $map = [
+            'payu' => 'PayU',
+            'cashpay' => 'Cash Pay',
+            'upipay' => 'UPI',
+            'checkpay' => 'Check Pay',
+        ];
+        return $paymentType ? ($map[$paymentType] ?? $paymentType) : 'N/A';
     }
 
 

@@ -67,6 +67,7 @@ Route::get('/search', [IndexController::class, 'search'])->name('search');
 Route::get('/account/onlineenrollment', [AccountController::class, 'online_enrollment'])->name('account.new.enrollment.page');
 
 Route::any('/create-account/{param}', [AccountController::class, 'create_account'])->name('account.create');
+Route::post('/auto-login-redirect', [AccountController::class, 'auto_login_redirect'])->name('account.auto.login.redirect');
 
 //----------------------------- Payment PayU ----------------------------------------------------//
 
@@ -123,6 +124,8 @@ Route::get('/logout', [AccountController::class, 'customer_logout'])->name('cust
 
 Route::get('/cron_due_msg', [SmsController::class, 'due_msg']);
 Route::get('/cron_incomplete_registration_msg', [SmsController::class, 'incomplete_registration_msg']);
+Route::get('/cron_closed_plan_promotional_notifications', [SmsController::class, 'closed_plan_promotional_notifications']);
+Route::get('/cron_birthday_notifications', [SmsController::class, 'birthday_notifications']);
 
 //----------------------------- cron job ------------------------
 
@@ -171,6 +174,10 @@ Route::any('/get-privious-page', function () {
     $step = Session()->get('step');
     if($step == 12){
         $step = 8;
+    } elseif($step == 6){
+        $step = 3;
+    } elseif($step == 3){
+        $step = 1;
     } else {
         $step = $step - 1;
     }
