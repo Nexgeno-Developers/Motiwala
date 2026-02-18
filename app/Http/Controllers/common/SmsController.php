@@ -572,7 +572,7 @@ public function incomplete_registration_msg()
         array $installmentRows
     ) {
         $recipient = $email;
-        $subject = 'Your plan "' . $planName . '" has been closed – Motiwala Jewels';
+        $subject = "We'd Love to Welcome You Back - Re-enroll Today";
 
         $body = view('frontend.emails.close_plan_success', [
             'customerName'           => $customerName,
@@ -593,9 +593,7 @@ public function incomplete_registration_msg()
     public function email_promote_new_plan($email, $customerName, $planName, $daysSinceClosing, $promotionType = '15days')
     {
         $recipient = $email;
-        $subject = $promotionType === '15days' 
-            ? 'Special Offer: Start Your Next Journey with Motiwala Jewels'
-            : 'Exclusive Offer: Begin a New Plan with Motiwala Jewels';
+        $subject = "We'd Love to Welcome You Back - Re-enroll Today";
 
         $body = view('frontend.emails.promote_new_plan', [
             'customerName' => $customerName,
@@ -714,21 +712,21 @@ public function incomplete_registration_msg()
 
                         // Send SMS and WATI if phone available
                         if (!empty($redemption->phone)) {
-                            $this->smsgatewayhub_promote_new_plan(
-                                $redemption->phone,
-                                $customerName,
-                                $planName,
-                                $promotionType
-                            );
-                            $smsSent++;
+                            // $this->smsgatewayhub_promote_new_plan(
+                            //     $redemption->phone,
+                            //     $customerName,
+                            //     $planName,
+                            //     $promotionType
+                            // );
+                            // $smsSent++;
                             
-                            $this->wati_promote_new_plan(
-                                $redemption->phone,
-                                $customerName,
-                                $planName,
-                                $promotionType
-                            );
-                            $watiSent++;
+                            // $this->wati_promote_new_plan(
+                            //     $redemption->phone,
+                            //     $customerName,
+                            //     $planName,
+                            //     $promotionType
+                            // );
+                            // $watiSent++;
                         }
 
                     } catch (\Exception $e) {
@@ -766,15 +764,22 @@ public function incomplete_registration_msg()
     }
 
     /**
-     * Birthday promotional email - wishes happy birthday and encourages new plan purchase.
+     * Birthday/Anniversary promotional email - wishes happy birthday/anniversary and encourages new plan purchase.
+     * @param string $email Customer email
+     * @param string $customerName Customer name
+     * @param string $type 'birthday' or 'anniversary'
+     * @param int|null $age Customer age (for birthday) or years married (for anniversary)
      */
-    public function email_birthday_promotion($email, $customerName, $age = null)
+    public function email_birthday_promotion($email, $customerName, $type = 'birthday', $age = null)
     {
         $recipient = $email;
-        $subject = '🎉 Happy Birthday ' . $customerName . '! Special Offer from Motiwala Jewels';
+        $subject = $type === 'birthday' 
+            ? 'Happy Birthday! 🎉 Special Gift Just for You'
+            : 'Happy Anniversary 🎉 Special Gift Just for You';
 
         $body = view('frontend.emails.birthday_promotion', [
             'customerName' => $customerName,
+            'type' => $type,
             'age' => $age,
         ])->render();
 
@@ -782,36 +787,39 @@ public function incomplete_registration_msg()
     }
 
     /**
-     * SMS birthday promotional message.
+     * SMS birthday/anniversary promotional message.
      */
-    public function smsgatewayhub_birthday_promotion($phone, $customerName)
+    public function smsgatewayhub_birthday_promotion($phone, $customerName, $type = 'birthday')
     {
-        $message = "🎉 Happy Birthday $customerName! On your special day, start a new savings plan with Motiwala Jewels and secure your future. Visit treasure.motiwalajewels.in - Motiwala Jewels";
+        if ($type === 'birthday') {
+            $message = "🎉 Happy Birthday $customerName! 🎂 🎉 Wishing you a year filled with happiness, success, and beautiful new beginnings. To make your day even more special, we're inviting you to re-enroll in our scheme and enjoy exclusive birthday benefits created just for valued members like you. Celebrate your new year with fresh opportunities and exciting rewards. 🎁 Celebrate Your Day, Secure Your Future! Reconnect today and make this birthday truly rewarding. - Motiwala Jewels";
+        } else {
+            $message = "🎉 Happy Anniversary $customerName! 🎉 Wishing you a year filled with happiness, success, and beautiful new beginnings. To make your day even more special, we're inviting you to re-enroll in our scheme and enjoy exclusive anniversary benefits created just for valued members like you. Celebrate your new year with fresh opportunities and exciting rewards. 🎁 Celebrate Your Day, Secure Your Future! Reconnect today and make this anniversary truly rewarding. - Motiwala Jewels";
+        }
         $msg = rawurlencode($message);
         $phone = '91' . $phone;
-        //$this->sms_trigger_smsgatewayhub2($phone, $msg);
+        $this->sms_trigger_smsgatewayhub2($phone, $msg);
     }
 
     /**
-     * WATI birthday promotional message.
-     * Template: hv_birthday_promotion with params: name
+     * WATI birthday/anniversary promotional message.
+     * Template: hv_birthday_promotion (for birthday) or hv_anniversary_promotion (for anniversary)
      */
-    public function wati_birthday_promotion($phone = null, $name = null)
+    public function wati_birthday_promotion($phone = null, $name = null, $type = 'birthday')
     {
-        $template_name = 'hv_birthday_promotion';
+        $template_name = $type === 'birthday' ? 'hv_birthday_promotion' : 'hv_anniversary_promotion';
         $dynmice = [
             ['name' => 'name', 'value' => $name ?? 'Customer'],
         ];
-        // return send_Whatsapp_Notification($phone, $template_name, $dynmice);
-        return true; // Commented out actual sending for testing purposes
+        return send_Whatsapp_Notification($phone, $template_name, $dynmice);
     }
 
     /**
-     * Cron function: Send birthday wishes and promotional notifications (email, SMS, WATI)
-     * to customers on their birthday.
+     * Cron function: Send birthday/anniversary wishes and promotional notifications (email, SMS, WATI)
+     * to customers on their birthday or marriage anniversary.
      * 
      * Run this daily via cron job.
-     * Queries users with birthdays matching today's date (month and day).
+     * Queries users with birthdays or marriage anniversaries matching today's date (month and day).
      * Handles leap year birthdays (Feb 29) gracefully.
      * Optimized with chunking to prevent memory/CPU overload.
      * 
@@ -829,8 +837,43 @@ public function incomplete_registration_msg()
         $watiSent = 0;
         $errors = [];
         
-        // Query users with birthdays matching today (month and day)
-        // Join with userdetails to get dob field
+        // Process birthdays
+        $this->processBirthdayNotifications($today, $todayMonth, $todayDay, $processedCount, $emailSent, $smsSent, $watiSent, $errors);
+        
+        // Process marriage anniversaries
+        $this->processAnniversaryNotifications($today, $todayMonth, $todayDay, $processedCount, $emailSent, $smsSent, $watiSent, $errors);
+        
+        // Return summary for manual testing
+        $result = [
+            'status' => 'completed',
+            'date' => $today->format('Y-m-d H:i:s'),
+            'processed' => $processedCount,
+            'email_sent' => $emailSent,
+            'sms_sent' => $smsSent,
+            'wati_sent' => $watiSent,
+            'errors' => $errors
+        ];
+        
+        // If accessed via web route, return JSON response
+        if (request()->wantsJson() || request()->is('cron_*')) {
+            return response()->json($result);
+        }
+        
+        // Otherwise return formatted output
+        return "Birthday/Anniversary Notifications Cron Job Completed\n" .
+               "Date: {$result['date']}\n" .
+               "Processed: {$result['processed']}\n" .
+               "Email Sent: {$result['email_sent']}\n" .
+               "SMS Sent: {$result['sms_sent']}\n" .
+               "WATI Sent: {$result['wati_sent']}\n" .
+               (count($errors) > 0 ? "Errors: " . count($errors) . "\n" : "No errors\n");
+    }
+
+    /**
+     * Process birthday notifications.
+     */
+    protected function processBirthdayNotifications($today, $todayMonth, $todayDay, &$processedCount, &$emailSent, &$smsSent, &$watiSent, &$errors)
+    {
         DB::table('users')
             ->select([
                 'users.id',
@@ -876,6 +919,7 @@ public function incomplete_registration_msg()
                             $this->email_birthday_promotion(
                                 $user->email,
                                 $customerName,
+                                'birthday',
                                 $age
                             );
                             $emailSent++;
@@ -883,51 +927,96 @@ public function incomplete_registration_msg()
 
                         // Send SMS and WATI if phone available
                         if (!empty($user->phone)) {
-                            $this->smsgatewayhub_birthday_promotion(
-                                $user->phone,
-                                $customerName
-                            );
-                            $smsSent++;
+                            // $this->smsgatewayhub_birthday_promotion(
+                            //     $user->phone,
+                            //     $customerName,
+                            //     'birthday'
+                            // );
+                            // $smsSent++;
                             
-                            $this->wati_birthday_promotion(
-                                $user->phone,
-                                $customerName
-                            );
-                            $watiSent++;
+                            // $this->wati_birthday_promotion(
+                            //     $user->phone,
+                            //     $customerName,
+                            //     'birthday'
+                            // );
+                            // $watiSent++;
                         }
 
                     } catch (\Exception $e) {
-                        // Log error but continue processing other records
-                        $errors[] = "Error processing user ID {$user->id}: " . $e->getMessage();
+                        $errors[] = "Error processing birthday for user ID {$user->id}: " . $e->getMessage();
                         continue;
                     }
                 }
             });
-        
-        // Return summary for manual testing
-        $result = [
-            'status' => 'completed',
-            'date' => $today->format('Y-m-d H:i:s'),
-            'processed' => $processedCount,
-            'email_sent' => $emailSent,
-            'sms_sent' => $smsSent,
-            'wati_sent' => $watiSent,
-            'errors' => $errors
-        ];
-        
-        // If accessed via web route, return JSON response
-        if (request()->wantsJson() || request()->is('cron_*')) {
-            return response()->json($result);
-        }
-        
-        // Otherwise return formatted output
-        return "Birthday Notifications Cron Job Completed\n" .
-               "Date: {$result['date']}\n" .
-               "Processed: {$result['processed']}\n" .
-               "Email Sent: {$result['email_sent']}\n" .
-               "SMS Sent: {$result['sms_sent']}\n" .
-               "WATI Sent: {$result['wati_sent']}\n" .
-               (count($errors) > 0 ? "Errors: " . count($errors) . "\n" : "No errors\n");
+    }
+
+    /**
+     * Process marriage anniversary notifications.
+     */
+    protected function processAnniversaryNotifications($today, $todayMonth, $todayDay, &$processedCount, &$emailSent, &$smsSent, &$watiSent, &$errors)
+    {
+        DB::table('users')
+            ->select([
+                'users.id',
+                'users.fullname',
+                'users.email',
+                'users.phone',
+                'userdetails.marriage_date'
+            ])
+            ->join('userdetails', 'users.id', '=', 'userdetails.user_id')
+            ->whereNotNull('userdetails.marriage_date')
+            ->whereRaw("MONTH(userdetails.marriage_date) = ?", [$todayMonth])
+            ->whereRaw("DAY(userdetails.marriage_date) = ?", [$todayDay])
+            ->where(function ($query) {
+                // Must have at least email or phone
+                $query->whereNotNull('users.email')
+                      ->orWhereNotNull('users.phone');
+            })
+            ->where('users.role_id', 0) // Only customers, not admins
+            ->orderBy('users.id')
+            ->chunk(50, function ($users) use ($today, &$processedCount, &$emailSent, &$smsSent, &$watiSent, &$errors) {
+                foreach ($users as $user) {
+                    try {
+                        $marriageDate = Carbon::parse($user->marriage_date);
+                        $yearsMarried = $marriageDate->diffInYears($today);
+                        $customerName = $user->fullname ?? 'Customer';
+                        
+                        $processedCount++;
+
+                        // Send email if available
+                        if (!empty($user->email)) {
+                            $this->email_birthday_promotion(
+                                $user->email,
+                                $customerName,
+                                'anniversary',
+                                $yearsMarried
+                            );
+                            $emailSent++;
+                        }
+
+                        // Send SMS and WATI if phone available
+                        if (!empty($user->phone)) {
+                            // $this->smsgatewayhub_birthday_promotion(
+                            //     $user->phone,
+                            //     $customerName,
+                            //     'anniversary'
+                            // );
+                            // $smsSent++;
+                            
+                            // $this->wati_birthday_promotion(
+                            //     $user->phone,
+                            //     $customerName,
+                            //     'anniversary'
+                            // );
+                            // $watiSent++;
+                        }
+
+                    } catch (\Exception $e) {
+                        $errors[] = "Error processing anniversary for user ID {$user->id}: " . $e->getMessage();
+                        continue;
+                    }
+                }
+            });
     }
     
     

@@ -10,13 +10,14 @@
         <tr>
             <td align="center">
                 <table width="900" cellpadding="0" cellspacing="0" border="0" style="width:900px; max-width:100%; background:#ffffff; border-radius:12px; overflow:hidden; box-shadow:0 4px 20px rgba(0,0,0,0.08);">
-                    <!-- Header with Birthday Theme -->
+                    <!-- Header with Birthday/Anniversary Theme -->
                     <tr>
                         <td align="center" style="background:linear-gradient(135deg,#ff6b6b,#ffa500,#ffd700); padding:40px 30px; position:relative;">
+                            {{-- OLD HEADER - COMMENTED OUT
                             <!-- Decorative elements -->
-                            {{-- <div style="position:absolute; top:10px; left:20px; font-size:40px; color:rgba(255,255,255,0.3);">🎉</div>
+                            <div style="position:absolute; top:10px; left:20px; font-size:40px; color:rgba(255,255,255,0.3);">🎉</div>
                             <div style="position:absolute; top:10px; right:20px; font-size:40px; color:rgba(255,255,255,0.3);">🎂</div>
-                            <div style="position:absolute; bottom:10px; left:50%; transform:translateX(-50%); font-size:35px; color:rgba(255,255,255,0.3);">✨</div> --}}
+                            <div style="position:absolute; bottom:10px; left:50%; transform:translateX(-50%); font-size:35px; color:rgba(255,255,255,0.3);">✨</div>
                             
                             <img src="https://motiwalajewels.in/public/assets/img/logo.png" alt="Motiwala Jewels" width="120" style="display:block; margin-bottom:15px; position:relative; z-index:1;">
                             <h1 style="color:#fff; font-size:32px; margin:0; font-weight:700; text-shadow:2px 2px 4px rgba(0,0,0,0.2); position:relative; z-index:1;">
@@ -28,12 +29,27 @@
                                     <span style="font-size:16px; display:block; margin-top:5px;">Turning {{ $age }} Today!</span>
                                 @endif
                             </p>
+                            --}}
+                            
+                            {{-- NEW HEADER --}}
+                            <img src="https://motiwalajewels.in/public/assets/img/logo.png" alt="Motiwala Jewels" width="120" style="display:block; margin-bottom:15px; position:relative; z-index:1;">
+                            <h1 style="color:#fff; font-size:32px; margin:0; font-weight:700; text-shadow:2px 2px 4px rgba(0,0,0,0.2); position:relative; z-index:1;">
+                                @if($type === 'birthday')
+                                    🎂 Happy Birthday! 🎉
+                                @else
+                                    🎉 Happy Anniversary 🎉
+                                @endif
+                            </h1>
+                            <p style="color:rgba(255,255,255,0.95); font-size:18px; margin:12px 0 0 0; font-weight:500; position:relative; z-index:1;">
+                                {{ $customerName }}
+                            </p>
                         </td>
                     </tr>
 
                     <!-- Body -->
                     <tr>
                         <td style="padding:45px 35px;">
+                            {{-- OLD BODY CONTENT - COMMENTED OUT
                             <h2 style="color:#b8860b; font-size:26px; margin-top:0; margin-bottom:20px; text-align:center;">
                                 Wishing You a Year Filled with Prosperity & Joy! 🌟
                             </h2>
@@ -108,6 +124,80 @@
                                 Once again, <strong style="color:#b8860b;">Happy Birthday!</strong> 🎉<br>
                                 May this year bring you prosperity, happiness, and success.<br><br>
                                 <strong>— The Motiwala Jewels Team</strong>
+                            </p>
+                            --}}
+                            
+                            {{-- NEW BODY CONTENT --}}
+                            <h2 style="color:#b8860b; font-size:26px; margin-top:0; margin-bottom:20px; text-align:center;">
+                                @if($type === 'birthday')
+                                    Happy Birthday! 🎂 🎉
+                                @else
+                                    Happy Anniversary 🎉
+                                @endif
+                            </h2>
+                            
+                            <p style="font-size:18px; color:#444; line-height:1.8; margin-bottom:22px; text-align:center;">
+                                Dear <strong>{{ $customerName }}</strong>,
+                            </p>
+
+                            <p style="font-size:17px; color:#555; line-height:1.8; margin-bottom:20px; text-align:center;">
+                                @if($type === 'birthday')
+                                    Happy Birthday! 🎂 🎉
+                                @else
+                                    Happy Anniversary 🎉
+                                @endif
+                            </p>
+
+                            <p style="font-size:17px; color:#555; line-height:1.8; margin-bottom:25px;">
+                                Wishing you a year filled with happiness, success, and beautiful new beginnings.
+                            </p>
+
+                            <p style="font-size:17px; color:#555; line-height:1.8; margin-bottom:25px;">
+                                To make your day even more special, we're inviting you to re-enroll in our scheme and enjoy exclusive 
+                                @if($type === 'birthday')
+                                    birthday
+                                @else
+                                    anniversary
+                                @endif
+                                 benefits created just for valued members like you.
+                            </p>
+
+                            <p style="font-size:17px; color:#555; line-height:1.8; margin-bottom:25px;">
+                                Celebrate your new year with fresh opportunities and exciting rewards.
+                            </p>
+
+                            <!-- Special Offer Card -->
+                            <table cellpadding="0" cellspacing="0" border="0" style="width:100%; margin:30px 0; background:linear-gradient(135deg,#fff8e7,#fffbf0); border-radius:12px; border:3px solid #ffd700; overflow:hidden;">
+                                <tr>
+                                    <td style="padding:30px; text-align:center;">
+                                        <div style="font-size:48px; margin-bottom:15px;">🎁</div>
+                                        <h3 style="color:#b8860b; font-size:24px; margin-top:0; margin-bottom:12px;">
+                                            🎁 Celebrate Your Day, Secure Your Future!
+                                        </h3>
+                                        <p style="font-size:18px; color:#333; line-height:1.7; margin-bottom:20px;">
+                                            Reconnect today and make this 
+                                            @if($type === 'birthday')
+                                                birthday
+                                            @else
+                                                anniversary
+                                            @endif
+                                             truly rewarding.
+                                        </p>
+                                    </td>
+                                </tr>
+                            </table>
+
+                            <!-- CTA Section -->
+                            <div style="text-align:center; margin:35px 0;">
+                                <a href="https://treasure.motiwalajewels.in/?login=true" 
+                                   style="background:linear-gradient(135deg,#b8860b,#d4a017); color:#fff; text-decoration:none; padding:18px 45px; border-radius:35px; font-weight:bold; font-size:18px; display:inline-block; box-shadow:0 6px 20px rgba(184,134,11,0.4); transition:all 0.3s;">
+                                    🎁 Re-enroll Today
+                                </a>
+                            </div>
+
+                            <p style="color:#888; font-size:15px; line-height:1.8; text-align:center; margin-top:40px; padding-top:30px; border-top:1px solid #eee;">
+                                With warmest wishes,<br><br>
+                                <strong style="color:#b8860b;">From :- Motiwala Jewels Team</strong>
                             </p>
                         </td>
                     </tr>

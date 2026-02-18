@@ -14,6 +14,7 @@
                     <tr>
                         <td align="center" style="background:linear-gradient(135deg,#b8860b,#f2c94c); padding:35px 30px;">
                             <img src="https://motiwalajewels.in/public/assets/img/logo.png" alt="Motiwala Jewels" width="120" style="display:block; margin-bottom:12px;">
+                            {{-- OLD HEADER - COMMENTED OUT
                             <h1 style="color:#fff; font-size:26px; margin:0; font-weight:600;">
                                 @if($promotionType === '15days')
                                     Continue Your Savings Journey
@@ -22,6 +23,9 @@
                                 @endif
                             </h1>
                             <p style="color:rgba(255,255,255,0.95); font-size:15px; margin:10px 0 0 0;">Your trusted partner in building wealth</p>
+                            --}}
+                            <h1 style="color:#fff; font-size:26px; margin:0; font-weight:600;">We'd Love to Welcome You Back</h1>
+                            <p style="color:rgba(255,255,255,0.95); font-size:15px; margin:10px 0 0 0;">Re-enroll Today</p>
                         </td>
                     </tr>
 
@@ -30,6 +34,7 @@
                         <td style="padding:40px 35px;">
                             <h2 style="color:#b8860b; font-size:24px; margin-top:0; margin-bottom:18px;">Dear {{ $customerName }},</h2>
                             
+                            {{-- OLD CONTENT - COMMENTED OUT
                             @if($promotionType === '15days')
                                 <p style="font-size:17px; color:#444; line-height:1.7; margin-bottom:20px;">
                                     It's been <strong>{{ $daysSinceClosing }} days</strong> since your plan <strong>"{{ $planName }}"</strong> was closed. We hope you enjoyed your savings journey with us!
@@ -45,11 +50,32 @@
                                     Don't let your savings momentum slow down. <strong>Start a new plan now</strong> and take advantage of our exclusive benefits designed just for you. Your journey towards financial security continues here.
                                 </p>
                             @endif
+                            --}}
+                            
+                            {{-- NEW CONTENT --}}
+                            @if($promotionType === '15days')
+                                <p style="font-size:17px; color:#444; line-height:1.7; margin-bottom:20px;">
+                                    It has been <strong>15 days</strong> since your scheme was closed, and we truly don't want you to miss the continued advantages of being one of our valued members.
+                                </p>
+                            @else
+                                <p style="font-size:17px; color:#444; line-height:1.7; margin-bottom:20px;">
+                                    It has been <strong>one month</strong> since your scheme was closed, and we truly don't want you to miss the continued advantages of being one of our valued members.
+                                </p>
+                            @endif
+                            
+                            <p style="font-size:16px; color:#555; line-height:1.7; margin-bottom:20px;">
+                                Our programs are thoughtfully designed to help you save more, gain more, and experience more — and we would be delighted to see you benefit from them again.
+                            </p>
+                            
+                            <p style="font-size:16px; color:#555; line-height:1.7; margin-bottom:20px;">
+                                Re-enrolling today gives you immediate access to:
+                            </p>
 
                             <!-- Benefits Card -->
                             <table cellpadding="0" cellspacing="0" border="0" style="width:100%; margin:28px 0; background:linear-gradient(135deg,#faf7f0,#fff8e7); border-radius:10px; border:2px solid #f2c94c;">
                                 <tr>
                                     <td style="padding:25px;">
+                                        {{-- OLD BENEFITS - COMMENTED OUT
                                         <h3 style="color:#b8860b; font-size:20px; margin-top:0; margin-bottom:16px; text-align:center;">Why Choose Motiwala Jewels?</h3>
                                         <table width="100%" cellpadding="0" cellspacing="0" border="0">
                                             <tr>
@@ -78,18 +104,42 @@
                                                 </td>
                                             </tr>
                                         </table>
+                                        --}}
+                                        
+                                        {{-- NEW BENEFITS --}}
+                                        <table width="100%" cellpadding="0" cellspacing="0" border="0">
+                                            <tr>
+                                                <td style="padding:8px 0; font-size:16px; color:#333;">
+                                                    <strong style="color:#b8860b;">*</strong> Priority service support
+                                                </td>
+                                            </tr>
+                                            <tr>
+                                                <td style="padding:8px 0; font-size:16px; color:#333;">
+                                                    <strong style="color:#b8860b;">*</strong> Enhanced savings opportunities
+                                                </td>
+                                            </tr>
+                                        </table>
                                     </td>
                                 </tr>
                             </table>
+                            
+                            <p style="font-size:16px; color:#555; line-height:1.7; margin-bottom:20px;">
+                                The longer you wait, the more benefits you may be missing.
+                            </p>
+                            
+                            <p style="font-size:16px; color:#555; line-height:1.7; margin-bottom:25px;">
+                                Take a moment today to re-activate your membership and return to enjoying the advantages you deserve.
+                            </p>
 
                             <!-- CTA Section -->
                             <div style="text-align:center; margin:35px 0;">
                                 <a href="https://treasure.motiwalajewels.in/?login=true" 
                                    style="background:linear-gradient(135deg,#b8860b,#d4a017); color:#fff; text-decoration:none; padding:16px 40px; border-radius:35px; font-weight:bold; font-size:17px; display:inline-block; box-shadow:0 4px 15px rgba(184,134,11,0.3);">
-                                    Explore New Plans Now
+                                    Re-enroll Today
                                 </a>
                             </div>
 
+                            {{-- OLD CTA TEXT - COMMENTED OUT
                             <p style="font-size:15px; color:#666; line-height:1.7; margin-bottom:12px;">
                                 <strong>Ready to start?</strong> Log in to your account and browse our range of plans. Whether you're looking for gold savings or profit-based plans, we have the perfect option for you.
                             </p>
@@ -97,6 +147,7 @@
                             <p style="font-size:15px; color:#666; line-height:1.7;">
                                 If you have any questions or need assistance choosing the right plan, our customer support team is always ready to help. We're here to make your savings journey smooth and rewarding.
                             </p>
+                            --}}
 
                             <p style="color:#888; font-size:14px; line-height:1.7; text-align:center; margin-top:40px; padding-top:30px; border-top:1px solid #eee;">
                                 Thank you for being part of the Motiwala family.<br>

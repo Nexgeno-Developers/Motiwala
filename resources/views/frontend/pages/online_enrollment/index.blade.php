@@ -209,7 +209,22 @@
                                     location.reload();
                                 }, 1500);
                             }
-                        }else{
+                        } else if(response.response_message.response == 'existing_active_plan') {
+                            // User has active plan - show error and open login modal
+                            $(form).find('button[type="submit"]').html(button);
+                            $(form).find('button[type="submit"]').css('pointer-events', 'inherit');
+                            
+                            toastr.error(response.response_message.message, 'Error');
+                            
+                            // Open login modal after a short delay
+                            setTimeout(function() {
+                                var loginModal = document.getElementById('loginmodal');
+                                if (loginModal) {
+                                    var modal = new bootstrap.Modal(loginModal);
+                                    modal.show();
+                                }
+                            }, 1000);
+                        } else {
                             $(form).find('button[type="submit"]').html(button);
                             $(form).find('button[type="submit"]').css('pointer-events', 'inherit');
 
@@ -690,7 +705,7 @@
             plans.forEach(function(plan, index) {
                 var statusBadge = plan.status_code == 1 
                     ? '<span class="badge bg-success" style="padding: 6px 12px; font-size: 13px;">Active</span>'
-                    : '<span class="badge bg-secondary" style="padding: 6px 12px; font-size: 13px;">Closed</span>';
+                    : '<span class="badge bg-secondary" style="padding: 6px 12px; font-size: 13px;">Successfully Closed</span>';
                 
                 planHtml += '<div class="col-md-12 mb-3">';
                 planHtml += '<div class="card" style="border: 1px solid #e0e0e0; border-radius: 10px; box-shadow: 0 2px 8px rgba(0,0,0,0.08);">';

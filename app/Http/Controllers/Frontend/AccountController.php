@@ -723,18 +723,18 @@ class AccountController extends Controller
             return $rsp_msg;
         }
 
-        // $user = DB::table('users')->where('phone', $request->phone)->where('status', '1')->get(['id'])->first();
+        // Check if user exists with active plan
         $user = DB::table('users')
             ->join('redemptions', 'users.id', '=', 'redemptions.user_id')
             ->where('users.phone', $request->phone)
-            // ->where('users.status', '1')
             ->where('redemptions.status', '1')
             ->select('users.id')
             ->first();
 
         if ($user) {
-            $rsp_msg['response'] = 'error';
-            $rsp_msg['message']  = "this No : $request->phone Already registered";
+            $rsp_msg['response'] = 'existing_active_plan';
+            $rsp_msg['message']  = "This No : $request->phone Already registered and have an active plan so please login to purchase a new plan";
+            $rsp_msg['show_login'] = true; // Flag to trigger login popup
 
             return $rsp_msg;
         }
@@ -843,7 +843,7 @@ class AccountController extends Controller
                     foreach ($existingPlans as $plan) {
                         $planDetails[] = [
                             'plan_name' => $plan->plan_name,
-                            'status' => $plan->plan_status == 1 ? 'Active' : 'Closed',
+                            'status' => $plan->plan_status == 1 ? 'Active' : 'Successfully Closed',
                             'status_code' => $plan->plan_status,
                             'start_date' => date('d M Y', strtotime($plan->plan_start_date)),
                             'closing_date' => $plan->closing_date ? date('d M Y', strtotime($plan->closing_date)) : null,

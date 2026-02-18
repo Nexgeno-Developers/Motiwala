@@ -35,7 +35,7 @@
                                         <th>Account No</th>
                                         <th>Plan</th>
                                         <th>Enrollment Date</th>
-                                        <th>Maturity Date</th>
+                                        <th>Maturity Date ( Claim Date )</th>
                                         <th>Status</th>
                                         <th>Details</th>
                                     </tr>

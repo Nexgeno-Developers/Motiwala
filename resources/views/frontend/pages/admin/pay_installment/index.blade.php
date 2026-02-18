@@ -96,7 +96,7 @@
                                             {{-- <p class="card-text">Maturity Date : {{ date('d-m-Y', strtotime($Maturity_date->due_date_start)) }}
                                             </p> --}}
                                             
-                                            <p class="card-text">Maturity Date : {{ date('d-m-Y', strtotime($info->maturity_date_start)) }}
+                                            <p class="card-text">Maturity Date ( Claim Date ) : {{ date('d-m-Y', strtotime($info->maturity_date_start)) }}
                                             </p>
                                             <br>
                                             @if($info->status == 0)
