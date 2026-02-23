@@ -16,16 +16,20 @@
         var hash = '{{$hash}}';
 
         function submitPayuForm() {
-            /*if (hash == '') {
-                return;
-            }*/
+            // if (!hash) {
+            //     return;
+            // }
             var payuForm = document.forms.payuForm;
-            payuForm.submit();
+            if (payuForm) {
+                payuForm.submit();
+            }
         }
+
+        document.addEventListener('DOMContentLoaded', submitPayuForm);
     </script>
 </head>
 
-<body onload="submitPayuForm()" style="display:none;">
+<body style="display:none;">
 <div class="payfrom">
     <div class="main-form position-relative">
         <div class="infyom-logo">
