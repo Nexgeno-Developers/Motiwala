@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Session;
 use Dompdf\Dompdf;
 use Illuminate\Support\Facades\View;
+use Illuminate\Support\Facades\Log;
 
 use Illuminate\Http\Request;
 
@@ -18,15 +19,20 @@ class EsignAadharController extends Controller
 
     function esign_nsdl($name, $email, $phone, $plan_id){
 
+        Log::info('ESIGN START', compact('name','email','phone','plan_id'));
+
         $local_url = url('');
+        Log::info('Base URL', ['url' => $local_url]);
 
         if (Str::contains($local_url, 'http://127')) {
             $redirect_url = "https://motiwala-website.webtesting.pw/create-account/esign-verify";
         } else {
             $redirect_url = url(route('account.create', ['param' =>'esign-verify']));
         }
-        
 
+        Log::info('Redirect URL', ['redirect_url' => $redirect_url]);
+
+        // Plan logic
         if($plan_id == 1){
             $total_pages = 3;
         } elseif ($plan_id == 2) {
@@ -34,134 +40,164 @@ class EsignAadharController extends Controller
         } else {
             $total_pages = 3;
         }
-          // Replace this with the actual number of pages
 
-        // Coordinates where the signature should be placed on each page
+        Log::info('Total Pages', ['total_pages' => $total_pages]);
+
         $x = 400;
         $y = 20;
-        
-        // Generate the positions array dynamically
+
         $positions = [];
         for ($i = 1; $i <= $total_pages; $i++) {
             $positions[$i] = [["x" => $x, "y" => $y]];
         }
 
         $positions = json_encode($positions);
-
-        // var_dump($redirect_url);
+        Log::info('Positions JSON', ['positions' => $positions]);
 
         $bearer_token_dummy = env('AADHAR_ESIGN_TOKEN_DUMMY');
+        Log::info('Token check', ['token_exists' => !empty($bearer_token_dummy)]);
 
-        // $DUMMY_URL = "https://sandbox.surepass.io";
         $DUMMY_URL ="https://kyc-api.surepass.io";
 
         $curl = curl_init();
 
+        $payload = '{
+            "pdf_pre_uploaded": true,
+            "callback_url": "'.$redirect_url.'",
+            "config": {
+                "accept_selfie": true,
+                "allow_selfie_upload": true,
+                "accept_virtual_sign": true,
+                "track_location": true,
+                "auth_mode": "1",
+                "reason": "Contract",
+                "positions": '.$positions.'
+            },
+            "prefill_options": {
+                "full_name": "'.$name.'",
+                "mobile_number": "'.$phone.'",
+                "user_email": "'.$email.'"
+            }
+        }';
+
+        Log::info('API Payload', ['payload' => $payload]);
+
         curl_setopt_array($curl, array(
-            CURLOPT_URL => ''.$DUMMY_URL.'/api/v1/esign/initialize',
+            CURLOPT_URL => $DUMMY_URL.'/api/v1/esign/initialize',
             CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_ENCODING => '',
-            CURLOPT_MAXREDIRS => 10,
-            CURLOPT_TIMEOUT => 0,
-            CURLOPT_FOLLOWLOCATION => true,
-            CURLOPT_HTTP_VERSION => CURL_HTTP_VERSION_1_1,
             CURLOPT_CUSTOMREQUEST => 'POST',
-            CURLOPT_POSTFIELDS =>'{
-                "pdf_pre_uploaded": true,
-                "callback_url": "'.$redirect_url.'",
-                "config": {
-                    "accept_selfie": true,
-                    "allow_selfie_upload": true,
-                    "accept_virtual_sign": true,
-                    "track_location": true,
-                    "auth_mode": "1",
-                    "reason": "Contract",
-                    "positions": '.$positions.'
-                },
-                "prefill_options": {
-                    "full_name": "'.$name.'",
-                    "mobile_number": "'.$phone.'",
-                    "user_email": "'.$email.'"
-                }
-            }',
+            CURLOPT_POSTFIELDS => $payload,
             CURLOPT_HTTPHEADER => array(
                 'Content-Type: application/json',
-                'Authorization: Bearer '.$bearer_token_dummy.''
+                'Authorization: Bearer '.$bearer_token_dummy
             ),
         ));
 
         $response = curl_exec($curl);
-        curl_close($curl);
 
+        // 🔴 CRITICAL LOG
+        if ($response === false) {
+            Log::error('cURL Error', [
+                'error' => curl_error($curl)
+            ]);
+        } else {
+            Log::info('Raw API Response', ['response' => $response]);
+        }
+
+        curl_close($curl);
 
         $res_response = json_decode($response);
 
-        $result = json_decode($response);
-
-        if(isset($res_response->errors)){
-            $error = 'error Generating link';
-            return $error;
-        } 
-
-        if($res_response->status_code != 200){
-            $error = 'error Generating link';
-            return $error;
+        // 🔴 THIS IS YOUR PROBLEM AREA
+        if ($res_response === null) {
+            Log::error('JSON Decode Failed', [
+                'response' => $response,
+                'json_error' => json_last_error_msg()
+            ]);
+            return 'Invalid JSON response from API';
         }
 
-        // echo"<pre>";
-        // var_dump($result);
-        // echo"</pre>";
+        Log::info('Decoded Response', ['decoded' => $res_response]);
 
-        $client_id = $result->data->client_id;
+        if(isset($res_response->errors)){
+            Log::error('API Error Returned', ['errors' => $res_response->errors]);
+            return 'error Generating link';
+        } 
 
+        if(!isset($res_response->status_code)){
+            Log::error('Missing status_code in response', ['response' => $res_response]);
+            return 'Invalid API response';
+        }
 
+        if($res_response->status_code != 200){
+            Log::error('API status not 200', ['status_code' => $res_response->status_code]);
+            return 'error Generating link';
+        }
+
+        $client_id = $res_response->data->client_id ?? null;
+
+        if(!$client_id){
+            Log::error('Client ID missing', ['response' => $res_response]);
+            return 'Client ID missing';
+        }
+
+        Log::info('Client ID', ['client_id' => $client_id]);
+
+        // Upload link
         $get_link_upload = $this->get_upload_link($client_id);
+        Log::info('Upload Link Raw', ['response' => $get_link_upload]);
 
         $result_link_upload = json_decode($get_link_upload);
 
-
-        if(isset($result_link_upload->errors)){
-            $error = 'error Generating upload link';
-            return $error;
-        } 
-
-        if($result_link_upload->status_code != 200){
-            $error = 'error Generating upload link';
-            return $error;
+        if ($result_link_upload === null) {
+            Log::error('Upload link JSON decode failed', [
+                'response' => $get_link_upload
+            ]);
+            return 'Invalid upload link response';
         }
 
-        // echo"<pre>";
-        // var_dump($result_link_upload);
-        // echo"</pre>";
+        if(isset($result_link_upload->errors)){
+            Log::error('Upload link error', ['errors' => $result_link_upload->errors]);
+            return 'error Generating upload link';
+        } 
+
+        if(!isset($result_link_upload->status_code)){
+            Log::error('Upload link missing status_code', ['response' => $result_link_upload]);
+            return 'Invalid upload link response';
+        }
+
+        if($result_link_upload->status_code != 200){
+            Log::error('Upload link status not 200', ['status_code' => $result_link_upload->status_code]);
+            return 'error Generating upload link';
+        }
+
+        Log::info('Upload link success');
 
         $fields = $result_link_upload->data->fields;
 
-        $signature = $fields->{'x-amz-signature'};
-        $date = $fields->{'x-amz-date'};
-        $credentials = $fields->{'x-amz-credential'};
-        $upload_key = $fields->{'key'};
-        $policy = $fields->{'policy'};
-        $algorithm = $fields->{'x-amz-algorithm'};
-
         $url = $result_link_upload->data->url;
 
-        $generate = $this->generate_pdf($client_id);
+        Log::info('Uploading PDF');
 
+        $this->generate_pdf($client_id);
 
-        $upload_pdf = $this->upload_pdf($signature, $date, $credentials, $upload_key, $policy, $algorithm, $client_id,  $url);
+        $upload_pdf = $this->upload_pdf(
+            $fields->{'x-amz-signature'},
+            $fields->{'x-amz-date'},
+            $fields->{'x-amz-credential'},
+            $fields->{'key'},
+            $fields->{'policy'},
+            $fields->{'x-amz-algorithm'},
+            $client_id,
+            $url
+        );
 
-        if($upload_pdf !== ""){
-
-            if($upload_pdf === false){
-                $error = 'error uploading pdf';
-                return $error;
-            }
-
+        if($upload_pdf === false){
+            Log::error('PDF Upload Failed');
+            return 'error uploading pdf';
         }
 
-        // echo"<pre>";
-        // var_dump($upload_pdf);
-        // echo"</pre>";
+        Log::info('ESIGN COMPLETED SUCCESSFULLY');
 
         return $res_response;
     }
