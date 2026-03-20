@@ -1647,10 +1647,42 @@ class AccountController extends Controller
             return $rsp_msg;
         }
 
+        if ($esign == "Invalid JSON response from API") {
+            // Handle the error case
+            $rsp_msg['response'] = 'error';
+            $rsp_msg['message'] = 'Failed to Generating Verify link, Please Try Again';
+
+            return $rsp_msg;
+        }
+
+        if ($esign == "Invalid API response") {
+            // Handle the error case
+            $rsp_msg['response'] = 'error';
+            $rsp_msg['message'] = 'Failed to Generating Verify link, Please Try Again';
+
+            return $rsp_msg;
+        }
+
+        if ($esign == "Client ID missing") {
+            // Handle the error case
+            $rsp_msg['response'] = 'error';
+            $rsp_msg['message'] = 'Failed to Generating Verify link, Please Try Again';
+
+            return $rsp_msg;
+        }
+
         if ($esign == "error Generating link") {
             // Handle the error case
             $rsp_msg['response'] = 'error';
             $rsp_msg['message'] = 'Failed to Generating Verify link, Please Try Again';
+
+            return $rsp_msg;
+        }
+
+        if ($esign == "Invalid upload link response") {
+            // Handle the error case
+            $rsp_msg['response'] = 'error';
+            $rsp_msg['message'] = 'Failed to Generating Upload Term PDF link, Please Try Again';
 
             return $rsp_msg;
         }
