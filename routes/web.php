@@ -3,6 +3,7 @@
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Artisan;
 
 use Illuminate\Support\Facades\Mail;
 
@@ -126,6 +127,7 @@ Route::get('/cron_due_msg', [SmsController::class, 'due_msg']);
 Route::get('/cron_incomplete_registration_msg', [SmsController::class, 'incomplete_registration_msg']);
 Route::get('/cron_closed_plan_promotional_notifications', [SmsController::class, 'closed_plan_promotional_notifications']);
 Route::get('/cron_birthday_notifications', [SmsController::class, 'birthday_notifications']);
+Route::get('/cron_pum_success_by_cron', [AccountController::class, 'cron_pum_success_by_cron']);
 
 //----------------------------- cron job ------------------------
 

@@ -81,7 +81,8 @@
         <h3 class="widget-title">CONTACT DETAILS</h3>
           <p class="pb-2 mb-0"><strong> Address: </strong> Shop No. 3, Fortune Tower, 337, Sir J J Road, Byculla Mumbai - 400 008. Maharashtra, India.</p>
           <p class="pb-2 mb-0"><strong> Contact Us: </strong> <a href="tel:+91 9920077780">+91 9920077780</a></p>
-          <p class="mb-2"><strong>Email: </strong> <a href="mailto:motiwalajewels786@gmail.com">motiwalajewels786@gmail.com</a></p>
+          {{-- <p class="mb-2"><strong>Email: </strong> <a href="mailto:motiwalajewels786@gmail.com">motiwalajewels786@gmail.com</a></p> --}}
+          <p class="mb-2"><strong>Email: </strong> <a href="mailto:info@motiwalajewels.in">info@motiwalajewels.in</a></p>
           <div class="col-md-12 text-md-end text-center footer_social">
             <ul class="list-group list-group-horizontal list-unstyled">
               <li>

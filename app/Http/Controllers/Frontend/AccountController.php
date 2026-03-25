@@ -21,11 +21,13 @@ use App\Http\Controllers\Common\SmsController;
 use Dompdf\Dompdf;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Http;
 
 
 
-use Auth;
-use Log;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Log;
 
 class AccountController extends Controller
 {
@@ -2202,35 +2204,47 @@ class AccountController extends Controller
 
     public function webhook_pum_success(Request $request)
     {
+        $postData = $request->all();
 
         $fileContent = [
             'headers' => $request->headers->all(),
-            'postData' => $request->all(),
+            'postData' => $postData,
         ];
 
         $filePath = time() . '-success.txt';
+        try {
+            Storage::disk('public')->put('webhook/' . $filePath, json_encode($fileContent));
+        } catch (\Throwable $e) {
+            Log::error('webhook_pum_success: failed to store webhook audit file', [
+                'filePath' => $filePath,
+                'error' => $e->getMessage(),
+            ]);
+        }
 
-        // Create the file
-        Storage::disk('public')->put('webhook/' . $filePath, json_encode($fileContent));
+        $txnid = (string) ($postData['merchantTransactionId'] ?? '');
+        $udf1 = (string) ($postData['udf1'] ?? '');
+        $udf2 = (string) ($postData['udf2'] ?? '');
 
-        // Read the JSON data from the file
-        //$jsonData = file_get_contents(public_path('storage/webhook/1720264141-success.txt'));
-
-        $jsonData = file_get_contents($filePath); //file_get_contents(public_path('1690456548-success.txt'));
-
-        // Decode the JSON data into an array
-        $fileContent = json_decode($jsonData, true);
-        $postData = $fileContent['postData'];
-        $txnid = $postData['merchantTransactionId'];
-        $udf1 = $postData['udf1'];
-        $udf2 = $postData['udf2'];
+        if ($txnid === '') {
+            Log::warning('webhook_pum_success: missing merchantTransactionId', [
+                'postDataKeys' => array_keys($postData),
+            ]);
+            return 'false';
+        }
 
         //--success------
         //order info
         $order = DB::table('temp_transactions')->where('payment_id', $txnid)->first();
 
+        if (!$order) {
+            Log::warning('webhook_pum_success: temp_transactions record not found', [
+                'payment_id' => $txnid,
+            ]);
+            return 'false';
+        }
+
         //avoid update if payment is paid
-        if ($order->payment_status != 'paid' && $udf2 == 'treasure') {
+        if (($order->payment_status ?? '') != 'paid' && $udf2 == 'treasure') {
 
             if ($udf1 != "installment") {
 
@@ -2266,7 +2280,8 @@ class AccountController extends Controller
                 // delete temp recored
                 DB::table('temp_transactions')->where('payment_id', $txnid)->delete();
 
-                $this->auto_add_transactions(Session::get('temp_user_id'), $amount, $transactions_id);
+                // Cron/webhook callbacks won't have Session; always use DB value.
+                $this->auto_add_transactions($order->temp_user_id, $amount, $transactions_id);
 
                 //sms integration
 
@@ -2287,6 +2302,7 @@ class AccountController extends Controller
                 /*------------ success stuff --------------*/
 
                 Storage::disk('public')->put('webhook/success/' . $txnid . '-success.txt', $txnid);
+                return 'success';
             } else {
 
                 $amount = $order->grand_total;
@@ -2438,6 +2454,211 @@ class AccountController extends Controller
 
 
 
+
+    public function cron_pum_success_by_cron(Request $request)
+    {
+        $lock = null;
+        try {
+            $lock = Cache::lock('payu_cron_pum_success_by_cron_lock', 300);
+            if (!$lock->get()) {
+                return response()->json([
+                    'status' => 'skipped',
+                    'reason' => 'cron already running',
+                ], 200);
+            }
+
+            $since = Carbon::now()->subDays(2);
+            $maxRecords = (int) (env('PAYU_CRON_MAX_RECORDS', 200));
+
+            $summary = [
+                'checked' => 0,
+                'verified_success' => 0,
+                'processed_by_webhook' => 0,
+                'success_files_written' => 0,
+                'errors' => 0,
+            ];
+
+            DB::table('temp_transactions')
+                ->where('payment_method', 'payu')
+                ->where('payment_status', '!=', 'paid')
+                ->where('created_at', '>=', $since->format('Y-m-d H:i:s'))
+                ->orderBy('id')
+                ->chunkById(50, function ($rows) use (&$summary, $maxRecords) {
+                    foreach ($rows as $row) {
+                        if ($summary['checked'] >= $maxRecords) {
+                            return false; // stop chunking
+                        }
+
+                        $summary['checked']++;
+
+                        $txnid = (string) ($row->payment_id ?? '');
+                        if ($txnid === '') {
+                            continue;
+                        }
+
+                        // Re-check quickly to avoid duplicates.
+                        $current = DB::table('temp_transactions')
+                            ->where('payment_id', $txnid)
+                            ->first(['payment_status']);
+
+                        if (!$current || ($current->payment_status ?? '') === 'paid') {
+                            continue;
+                        }
+
+                        try {
+                            $verifyResponse = $this->verifyPayuPayment($txnid);
+                        } catch (\Throwable $e) {
+                            $summary['errors']++;
+                            Log::error('cron_pum_success_by_cron: PayU verify_payment failed', [
+                                'payment_id' => $txnid,
+                                'error' => $e->getMessage(),
+                            ]);
+                            continue;
+                        }
+
+                        $details = $this->extractPayuTransactionDetails($verifyResponse, $txnid);
+                        if (!$details) {
+                            continue;
+                        }
+
+                        $status = strtolower((string) ($details['status'] ?? ''));
+                        $unmappedStatus = strtolower((string) ($details['unmappedstatus'] ?? ''));
+                        $isSuccess = $status === 'success' || $unmappedStatus === 'captured';
+
+                        if (!$isSuccess) {
+                            continue;
+                        }
+
+                        $summary['verified_success']++;
+
+                        $udf1 = (string) ($details['udf1'] ?? '');
+                        $udf2 = (string) ($details['udf2'] ?? '');
+                        // Your PayU forms always send udf2=treasure. If verify_payment omits it,
+                        // fallback to keep cron/webhook logic consistent.
+                        if ($udf2 === '') {
+                            $udf2 = 'treasure';
+                        }
+
+                        $webhookPayload = array_merge([
+                            'merchantTransactionId' => $txnid,
+                            'udf1' => $udf1,
+                            'udf2' => $udf2,
+                        ], $details);
+
+                        $webhookRequest = Request::create('/webhook_pum_success', 'POST', $webhookPayload);
+
+                        try {
+                            $result = $this->webhook_pum_success($webhookRequest);
+                        } catch (\Throwable $e) {
+                            $summary['errors']++;
+                            Log::error('cron_pum_success_by_cron: webhook_pum_success failed', [
+                                'payment_id' => $txnid,
+                                'error' => $e->getMessage(),
+                            ]);
+                            continue;
+                        }
+
+                        if ($result === 'success') {
+                            $summary['processed_by_webhook']++;
+                            try {
+                                // Store txnid + full curl response for audit
+                                $content = $txnid . PHP_EOL . json_encode($verifyResponse, JSON_UNESCAPED_SLASHES);
+                                Storage::disk('public')->put(
+                                    'webhook/success/' . $txnid . '-success-by-cron.txt',
+                                    $content
+                                );
+                                $summary['success_files_written']++;
+                            } catch (\Throwable $e) {
+                                $summary['errors']++;
+                                Log::error('cron_pum_success_by_cron: failed writing success-by-cron file', [
+                                    'payment_id' => $txnid,
+                                    'error' => $e->getMessage(),
+                                ]);
+                            }
+                        }
+                    }
+
+                    return true;
+                });
+
+            return response()->json([
+                'status' => 'completed',
+                'since' => $since->toDateTimeString(),
+                'summary' => $summary,
+            ]);
+        } finally {
+            if ($lock) {
+                try {
+                    $lock->release();
+                } catch (\Throwable $e) {
+                    // ignore
+                }
+            }
+        }
+    }
+
+    private function verifyPayuPayment(string $paymentId): array
+    {
+        $merchantKey = (string) env('PAYU_MERCHANT_KEY');
+        $saltKey = (string) env('PAYU_SALT_KEY');
+        if ($merchantKey === '' || $saltKey === '') {
+            throw new \RuntimeException('Missing PAYU_MERCHANT_KEY or PAYU_SALT_KEY in env');
+        }
+
+        $hashString = $merchantKey . '|verify_payment|' . $paymentId . '|' . $saltKey;
+        $hash = strtolower(hash('sha512', $hashString));
+
+        $url = 'https://info.payu.in/merchant/postservice?form=2';
+
+        $response = Http::asForm()
+            ->timeout(20)
+            ->connectTimeout(5)
+            ->retry(2, 1000)
+            ->withHeaders([
+                'Accept' => 'application/json',
+            ])
+            ->post($url, [
+                'key' => $merchantKey,
+                'command' => 'verify_payment',
+                'var1' => $paymentId,
+                'hash' => $hash,
+            ]);
+
+        if (!$response->successful()) {
+            throw new \RuntimeException('PayU verify_payment HTTP failed: ' . $response->status());
+        }
+
+        $json = $response->json();
+        if (!is_array($json)) {
+            throw new \RuntimeException('PayU verify_payment invalid JSON response');
+        }
+
+        Log::info('cron_verify_payment_success:', [
+            'payment_id' => $paymentId,
+            'response' => $json,
+        ]);
+
+        return $json;
+    }
+
+    private function extractPayuTransactionDetails(array $verifyResponse, string $paymentId): array|null
+    {
+        $detailsMap = $verifyResponse['transaction_details'] ?? null;
+
+        if (!is_array($detailsMap) || empty($detailsMap)) {
+            Log::warning('cron_pum_success_by_cron: missing transaction_details in PayU response', [
+                'payment_id' => $paymentId,
+            ]);
+            return null;
+        }
+
+        if (isset($detailsMap[$paymentId]) && is_array($detailsMap[$paymentId])) {
+            return $detailsMap[$paymentId];
+        }
+
+        $first = reset($detailsMap);
+        return is_array($first) ? $first : null;
+    }
 
     public function webhook_pum_fail(Request $request)
     {

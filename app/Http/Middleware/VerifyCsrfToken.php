@@ -20,6 +20,7 @@ class VerifyCsrfToken extends Middleware
         'payment-success-installment',
         'payment-cancel-installment',
         '/webhook_pum_success',
-        '/webhook_pum_fail'
+        '/webhook_pum_fail',
+        '/cron_pum_success_by_cron',
     ];
 }

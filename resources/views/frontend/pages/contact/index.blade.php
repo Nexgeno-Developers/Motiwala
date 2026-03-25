@@ -49,7 +49,7 @@
 					</div>
 					<div class="contact_info email_id">
 						<i class="fa fa-envelope"></i>
-						<a href="maitlto:motiwalajewels786@gmail.com" class="text-decoration-none">motiwalajewels786@gmail.com</a>
+						<a href="mailto:info@motiwalajewels.in" class="text-decoration-none">info@motiwalajewels.in</a>
 					</div>				
 				</div>
 
