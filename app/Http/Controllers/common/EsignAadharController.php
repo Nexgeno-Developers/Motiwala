@@ -57,7 +57,7 @@ class EsignAadharController extends Controller
         $bearer_token_dummy = env('AADHAR_ESIGN_TOKEN_DUMMY');
         Log::info('Token check', ['token_exists' => !empty($bearer_token_dummy)]);
 
-        $DUMMY_URL ="https://kyc-api.surepass.io";
+        $DUMMY_URL ="https://kyc-api.surepass.app";
 
         $curl = curl_init();
 
@@ -209,7 +209,7 @@ class EsignAadharController extends Controller
         $bearer_token_dummy = env('AADHAR_ESIGN_TOKEN_DUMMY');
 
         // $DUMMY_URL = "https://sandbox.surepass.io";
-        $DUMMY_URL ="https://kyc-api.surepass.io";
+        $DUMMY_URL ="https://kyc-api.surepass.app";
 
         $curl = curl_init();
 
@@ -334,7 +334,7 @@ class EsignAadharController extends Controller
         $bearer_token_dummy = env('AADHAR_ESIGN_TOKEN_DUMMY');
 
         // $DUMMY_URL = "https://sandbox.surepass.io";
-        $DUMMY_URL ="https://kyc-api.surepass.io";
+        $DUMMY_URL ="https://kyc-api.surepass.app";
 
         $curl = curl_init();
 
@@ -368,7 +368,7 @@ class EsignAadharController extends Controller
         $bearer_token_dummy = env('AADHAR_ESIGN_TOKEN_DUMMY');
 
         // $DUMMY_URL = "https://sandbox.surepass.io";
-        $DUMMY_URL ="https://kyc-api.surepass.io";
+        $DUMMY_URL ="https://kyc-api.surepass.app";
 
         $curl = curl_init();
 
