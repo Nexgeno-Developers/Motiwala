@@ -12,7 +12,8 @@ class Kernel extends ConsoleKernel
      */
     protected function schedule(Schedule $schedule): void
     {
-        // $schedule->command('inspire')->hourly();
+        // Log pruning: run via system cron once per day (see PruneOldLogFiles), e.g.:
+        // 0 2 * * * cd /path/to/project && php artisan logs:prune-old --days=15 >> /dev/null 2>&1
     }
 
     /**

@@ -123,6 +123,18 @@ return [
             'handler' => NullHandler::class,
         ],
 
+        /*
+         * PayU / payment gateway only — daily rotation: storage/logs/payment-YYYY-MM-DD.log
+         * Not mixed with laravel.log for easier production debugging.
+         */
+        'payment' => [
+            'driver' => 'daily',
+            'path' => storage_path('logs/payment.log'),
+            'level' => env('LOG_LEVEL', 'debug'),
+            'days' => (int) env('LOG_PAYMENT_DAYS', 30),
+            'replace_placeholders' => true,
+        ],
+
         'emergency' => [
             'path' => storage_path('logs/laravel.log'),
         ],

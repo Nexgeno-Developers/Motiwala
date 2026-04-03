@@ -28,6 +28,7 @@ use Illuminate\Support\Facades\Http;
 
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
+use App\Support\PaymentLog;
 
 class AccountController extends Controller
 {
@@ -235,17 +236,35 @@ class AccountController extends Controller
 
     public function installments(Request $request)
     {
-
         $redemption_items_id = $request->input('id');
 
-        $redemption_items = DB::table('redemption_items')->where('id', $redemption_items_id)->get()->first();
+        $redemption_items = DB::table('redemption_items')->where('id', $redemption_items_id)->first();
 
-        if ($redemption_items->status == "pending") {
+        if (! $redemption_items) {
+            PaymentLog::warning('payu.installment.init.item_not_found', ['redemption_items_id' => $redemption_items_id]);
 
-            $redemption = DB::table('redemptions')->where('id', $redemption_items->redemption_id)->where('status', 1)->get()->first();
+            return response()->json([
+                'status' => false,
+                'notification' => 'Invalid installment selection',
+            ]);
+        }
 
+        if ($redemption_items->status == 'pending') {
+            $redemption = DB::table('redemptions')->where('id', $redemption_items->redemption_id)->where('status', 1)->first();
 
-            $user = DB::table('users')->where('id', $redemption->user_id)->first(['first_name', 'last_name', 'fullname',  'fullname', 'email', 'phone']);
+            if (! $redemption) {
+                PaymentLog::warning('payu.installment.init.redemption_not_found', [
+                    'redemption_items_id' => $redemption_items_id,
+                    'redemption_id' => $redemption_items->redemption_id,
+                ]);
+
+                return response()->json([
+                    'status' => false,
+                    'notification' => 'Something went wrong',
+                ]);
+            }
+
+            $user = DB::table('users')->where('id', $redemption->user_id)->first(['first_name', 'last_name', 'fullname', 'fullname', 'email', 'phone']);
 
             $ip = ip_info();
             $ip_data = json_decode($ip, true); 
@@ -267,6 +286,11 @@ class AccountController extends Controller
             ]);
 
             if ($orderId) {
+                PaymentLog::info('payu.installment.init.temp_order_created', [
+                    'order_id' => $orderId,
+                    'txnid' => $txnid,
+                    'redemption_items_id' => $redemption_items_id,
+                ]);
 
                 $rsp_msg['response'] = 'success';
                 $rsp_msg['message']  = "Please Proceed";
@@ -1768,6 +1792,11 @@ class AccountController extends Controller
         ]);
 
         if ($orderId) {
+            PaymentLog::info('payu.registration.init.temp_order_created', [
+                'order_id' => $orderId,
+                'txnid' => $txnid,
+                'user_id' => $userId,
+            ]);
 
             $rsp_msg['response'] = 'success';
             $rsp_msg['message']  = "Please Proceed";
@@ -1827,11 +1856,20 @@ class AccountController extends Controller
     //const TEST_URL = 'https://sandboxsecure.payu.in';
     const PRODUCTION_URL = 'https://secure.payu.in';
 
-    public function create_payumoney(request $request, $order_id)
+    public function create_payumoney(Request $request, $order_id)
     {
-        if ($order_id) {
-            $order = DB::table('temp_transactions')->where('id', $order_id)->where('payment_status', 'created')->first();
-            if ($order) {
+        PaymentLog::info('payu.registration.create_form.start', [
+            'order_id' => $order_id,
+        ]);
+
+        if (! $order_id) {
+            PaymentLog::warning('payu.registration.create_form.missing_order_id');
+
+            return redirect()->route('index')->with('error', 'Invalid payment order.');
+        }
+
+        $order = DB::table('temp_transactions')->where('id', $order_id)->where('payment_status', 'created')->first();
+        if ($order) {
                 $data = $request->all();
                 $MERCHANT_KEY = env('PAYU_MERCHANT_KEY');
                 $SALT = env('PAYU_SALT_KEY');
@@ -1893,151 +1931,149 @@ class AccountController extends Controller
                     'temp_user_id' => $userId
                 ]);
 
+                PaymentLog::info('payu.registration.create_form.ready', [
+                    'order_id' => $order_id,
+                    'txnid' => $txnid ?? null,
+                    'form_error' => $formError,
+                ]);
+
                 return view('frontend.payumoney.pay', compact('hash', 'action', 'MERCHANT_KEY', 'formError', 'txnid', 'posted', 'SALT', 'order'));
-            }
         }
+
+        PaymentLog::warning('payu.registration.create_form.order_not_found', ['order_id' => $order_id]);
+
+        return redirect()->route('index')->with('error', 'Order expired or already paid. Please start again.');
     }
 
 
     public function payment_success(Request $request)
     {
-
         $input = $request->all();
 
-        if (!$input) //redirect if no post
-        {
+        PaymentLog::info('payu.registration.callback.received', [
+            'ip' => $request->ip(),
+            'keys' => array_keys($input),
+            'payload' => PaymentLog::sanitizeGatewayPayload($input),
+        ]);
+
+        if (empty($input)) {
+            PaymentLog::warning('payu.registration.callback.empty_body');
+
             return redirect(url(''));
         }
 
-        $status = $input["status"];
-        $firstname = $input["firstname"];
-        $amount = $input["amount"];
-        $txnid = $input["txnid"];
-        $posted_hash = $input["hash"];
-        $key = $input["key"];
-        $productinfo = $input["productinfo"];
-        $email = $input["email"];
-        $salt = config('payu.salt_key');
+        $txnid = $input['txnid'] ?? null;
+        if (! $txnid) {
+            PaymentLog::warning('payu.registration.callback.missing_txnid');
 
-        // echo"<pre>";
-        // var_dump($posted_hash);
-        // echo"</pre>";
-
-
-        // if (isset($input["additionalCharges"])) {
-        //     $additionalCharges = $input["additionalCharges"];
-        //     $retHashSeq = $additionalCharges.'|'.$salt.'|'.$status.'|||||||||||'.$email.'|'.$firstname.'|'.$productinfo.'|'.$amount.'|'.$txnid.'|'.$key;
-        // } else {
-        //     $retHashSeq = $salt.'|'.$status.'|||||||||||'.$email.'|'.$firstname.'|'.$productinfo.'|'.$amount.'|'.$txnid.'|'.$key;
-        // }
-
-        // $hash = hash("sha512", $retHashSeq);
-
-        // echo"<pre>";
-        // var_dump($hash);
-        // echo"</pre>";
-
-        // if ($hash != $posted_hash) { //1 != 1
-        //     //order info
-        //     $order = DB::table('temp_transactions')->where('payment_id', $txnid)->first();        
-        //     return "Invalid Transaction. Please try again";
-
-        // } else {
+            return redirect(url(''));
+        }
 
         $order = DB::table('temp_transactions')->where('payment_id', $txnid)->first();
 
-        //avoid update if payment is paid
-        if ($order->payment_status == 'paid') {
+        if (! $order) {
+            PaymentLog::error('payu.registration.callback.order_not_found', ['txnid' => $txnid]);
+
+            return redirect(url(''))->with('error', 'We could not match this payment. Please contact support with transaction ID: '.$txnid);
+        }
+
+        if (($order->payment_status ?? '') === 'paid') {
+            PaymentLog::info('payu.registration.callback.idempotent_skip', ['txnid' => $txnid]);
+
             return redirect(url(''));
         }
 
-        /* ------------ success stuff -----------*/
+        if (empty($order->temp_user_id)) {
+            PaymentLog::error('payu.registration.callback.missing_temp_user_id', ['txnid' => $txnid]);
 
-        // $user_id = Session::get('temp_user_id');
-        // $random = mt_rand(100000, 999999);
+            return redirect(url(''))->with('error', 'Session data missing. Contact support with transaction ID: '.$txnid);
+        }
 
-        // $account_number = $user_id . '' . $random;
+        $phone_email = DB::table('users')->where('id', $order->temp_user_id)->select('phone', 'email', 'fullname', 'plan_id')->first();
 
-        // // Ensure the length of $ulp_id is exactly 12 digits
-        // if (strlen($account_number) < 12) {
-        //     $padding_length = 12 - strlen($account_number);
-        //     $account_number = str_pad($account_number, 12, '0', STR_PAD_LEFT); // Pad with leading zeros if necessary
-        // } elseif (strlen($account_number) > 12) {
-        //     $account_number = substr($account_number, 0, 12); // Trim if longer than 12 digits
-        // }
+        if (! $phone_email) {
+            PaymentLog::error('payu.registration.callback.user_not_found', [
+                'txnid' => $txnid,
+                'temp_user_id' => $order->temp_user_id,
+            ]);
 
-        Session::put('step', 13);
-        Session::put('payment', 1);
-        Session::put('temp_user_id', $order->temp_user_id);
+            return redirect(url(''))->with('error', 'User record not found. Contact support with transaction ID: '.$txnid);
+        }
 
-        // $phone = DB::table('users')->where('id', $order->temp_user_id)->value('phone');
+        try {
+            Session::put('step', 13);
+            Session::put('payment', 1);
+            Session::put('temp_user_id', $order->temp_user_id);
 
-        // $email = DB::table('users')->where('id', $order->temp_user_id)->value('email');
+            DB::table('users')->where('id', $order->temp_user_id)->update([
+                'status' => 1,
+            ]);
 
-        $phone_email = DB::table('users')->where('id', $order->temp_user_id)->select('phone', 'email', 'fullname','plan_id')->first();
+            $amount = $order->grand_total;
 
+            $transactions_id = DB::table('transactions')->insertGetId([
+                'user_id' => Session::get('temp_user_id'),
+                'payment_id' => $txnid,
+                'payment_amount' => $order->grand_total,
+                'payment_response' => json_encode($input),
+                'payment_type' => 'payu',
+                'payment_status' => 'paid',
+                'ip_data' => $order->ip_data,
+                'location' => $order->location,
+                'created_at' => now()->format('Y-m-d H:i:s'),
+                'updated_at' => now()->format('Y-m-d H:i:s'),
+            ]);
 
-        DB::table('users')->where('id', $order->temp_user_id)->update([
-            // 'account_number' => $account_number,
-            // 'password' => bcrypt($phone),
-            'status' => 1,
-        ]);
+            session()->forget(['otp_timestamp', 'phone', 'otp', 'aadhar_no', 'customer_detail', 'client_id', 'customer_aadhar_clientId']);
 
-        $amount = $order->grand_total;
+            Session::put('transactions_id', $transactions_id);
 
-        //update order
-        $transactions_id = DB::table('transactions')->insertGetId([
-            'user_id' => Session::get('temp_user_id'),
-            'payment_id' => $txnid,
-            'payment_amount' => $order->grand_total,
-            'payment_response' => json_encode($input),
-            'payment_type' => 'payu',
-            'payment_status' => 'paid',
-            'ip_data' => $order->ip_data,
-            'location' => $order->location,
-            'created_at' => date('Y-m-d H:i:s'),
-            'updated_at' => date('Y-m-d H:i:s')
-        ]);
+            session()->flash('toastr', [
+                'type' => 'success',
+                'message' => 'Account Created Successfully',
+                'title' => 'Success',
+            ]);
 
+            DB::table('temp_transactions')->where('payment_id', $txnid)->delete();
 
+            $this->auto_add_transactions(Session::get('temp_user_id'), $amount, $transactions_id);
 
-        session()->forget(['otp_timestamp', 'phone', 'otp', 'aadhar_no', 'customer_detail', 'client_id', 'customer_aadhar_clientId']);
+            PaymentLog::info('payu.registration.callback.persisted', [
+                'txnid' => $txnid,
+                'transactions_id' => $transactions_id,
+                'user_id' => $order->temp_user_id,
+            ]);
+        } catch (\Throwable $e) {
+            PaymentLog::exception('payu.registration.callback.persist_failed', $e, ['txnid' => $txnid]);
 
-
-        Session::put('transactions_id', $transactions_id);
-
-        /*------------ success stuff --------------*/
-
-
-        session()->flash('toastr', [
-            'type' => 'success',
-            'message' => 'Account Created Successfully',
-            'title' => 'Success'
-        ]);
-
-        // delete temp recored
-        DB::table('temp_transactions')->where('payment_id', $txnid)->delete();
-
-        $this->auto_add_transactions(Session::get('temp_user_id'), $amount, $transactions_id);
-
-        //sms integration
-
-        // $sms = (new SmsController)->smsgatewayhub_registration_successful($phone);
-
-        // $email_templet1 = (new SmsController)->email_registration_successful($phone, $email);
+            return redirect(url(''))->with('error', 'Payment may have succeeded but processing failed. Please contact support with transaction ID: '.$txnid);
+        }
 
         $plan_name = DB::table('plans')->where('id', $phone_email->plan_id)->value('name');
 
         $installment = '1st';
 
-        $sms = (new SmsController)->smsgatewayhub_installment_payment_successful($phone_email->phone, $installment, $amount);
+        try {
+            (new SmsController)->smsgatewayhub_installment_payment_successful($phone_email->phone, $installment, $amount);
+        } catch (\Throwable $e) {
+            PaymentLog::exception('payu.registration.callback.sms_failed', $e, ['txnid' => $txnid]);
+        }
 
-        $email_templet = (new SmsController)->email_installment_payment_successful($phone_email->email, $installment, $amount, $plan_name ?? '');
+        try {
+            (new SmsController)->email_installment_payment_successful($phone_email->email, $installment, $amount, $plan_name ?? '');
+        } catch (\Throwable $e) {
+            PaymentLog::exception('payu.registration.callback.email_failed', $e, ['txnid' => $txnid]);
+        }
 
-        $wati_payment_success = (new SmsController)->wati_payment_success($phone_email->phone, $phone_email->fullname, $installment, $plan_name ?? '', $amount);
+        try {
+            (new SmsController)->wati_payment_success($phone_email->phone, $phone_email->fullname, $installment, $plan_name ?? '', $amount);
+        } catch (\Throwable $e) {
+            PaymentLog::exception('payu.registration.callback.wati_failed', $e, ['txnid' => $txnid]);
+        }
+
+        PaymentLog::info('payu.registration.callback.completed', ['txnid' => $txnid]);
 
         return redirect()->route('account.new.enrollment.page');
-        // }
     }
 
 
@@ -2146,58 +2182,68 @@ class AccountController extends Controller
 
     public function payment_cancel(Request $request)
     {
-
         $data = $request->all();
 
-        if (!$data) //redirect if no post
-        {
+        PaymentLog::info('payu.registration.cancel.received', [
+            'ip' => $request->ip(),
+            'keys' => array_keys($data),
+        ]);
+
+        if (empty($data)) {
+            PaymentLog::warning('payu.registration.cancel.empty_body');
+
             return redirect(url(''));
         }
 
-        $validHash = true;
-        $txnid = $data["txnid"];
+        $txnid = $data['txnid'] ?? null;
+        if (! $txnid) {
+            PaymentLog::warning('payu.registration.cancel.missing_txnid');
 
-        if (!$validHash) {
-            echo "Invalid Transaction. Please try again";
-        } else {
-            //fail
+            return redirect(url(''));
+        }
 
-            $user_exist = DB::table('temp_transactions as tt')
-                ->select('tt.temp_user_id','us.id')
-                ->leftJoin('users as us', 'tt.temp_user_id', '=', 'us.id') // Assuming you want to join on user_id
-                ->where('tt.payment_id', $txnid)
-                ->where('us.status', 1)
-                ->first();
-            
-            if($user_exist){
-                Auth::guard('web')->loginUsingId($user_exist->id);
-                Session::put('user_id', $user_exist->id);
-                Session::put('step', 12);
-            }
+        $user_exist = DB::table('temp_transactions as tt')
+            ->select('tt.temp_user_id', 'us.id')
+            ->leftJoin('users as us', 'tt.temp_user_id', '=', 'us.id')
+            ->where('tt.payment_id', $txnid)
+            ->where('us.status', 1)
+            ->first();
 
-            //update order
-            $updateOrder = DB::table('temp_transactions')
+        if ($user_exist) {
+            Auth::guard('web')->loginUsingId($user_exist->id);
+            Session::put('user_id', $user_exist->id);
+            Session::put('step', 12);
+        }
+
+        try {
+            DB::table('temp_transactions')
                 ->where('payment_id', $txnid)
                 ->update([
                     'payment_status' => 'unpaid',
                     'payment_response' => json_encode($data),
-                    'updated_at' => date('Y-m-d H:i:s')
+                    'updated_at' => now()->format('Y-m-d H:i:s'),
                 ]);
+        } catch (\Throwable $e) {
+            PaymentLog::exception('payu.registration.cancel.temp_update_failed', $e, ['txnid' => $txnid]);
         }
 
         $temp_user = DB::table('temp_transactions')->where('payment_id', $txnid)->first(['temp_user_id']);
 
-        //fresh order info
-        $errorMessage = $data['error_Message'];
+        $errorMessage = $data['error_Message'] ?? $data['error_message'] ?? 'Payment cancelled or failed';
 
         $temp_user_id = $temp_user ? $temp_user->temp_user_id : 0;
 
-        if($user_exist){
-            return view('frontend.payumoney.fail_installment', compact('errorMessage','data','temp_user_id'));
-        } else {
-            return view('frontend.payumoney.fail', compact('errorMessage', 'data', 'temp_user_id'));
+        PaymentLog::info('payu.registration.cancel.completed', [
+            'txnid' => $txnid,
+            'temp_user_id' => $temp_user_id,
+            'logged_in_installment_flow' => (bool) $user_exist,
+        ]);
+
+        if ($user_exist) {
+            return view('frontend.payumoney.fail_installment', compact('errorMessage', 'data', 'temp_user_id'));
         }
-        
+
+        return view('frontend.payumoney.fail', compact('errorMessage', 'data', 'temp_user_id'));
     }
 
 
@@ -2205,6 +2251,11 @@ class AccountController extends Controller
     public function webhook_pum_success(Request $request)
     {
         $postData = $request->all();
+
+        PaymentLog::info('payu.webhook.success.received', [
+            'ip' => $request->ip(),
+            'keys' => array_keys($postData),
+        ]);
 
         $fileContent = [
             'headers' => $request->headers->all(),
@@ -2215,10 +2266,7 @@ class AccountController extends Controller
         try {
             Storage::disk('public')->put('webhook/' . $filePath, json_encode($fileContent));
         } catch (\Throwable $e) {
-            Log::error('webhook_pum_success: failed to store webhook audit file', [
-                'filePath' => $filePath,
-                'error' => $e->getMessage(),
-            ]);
+            PaymentLog::exception('payu.webhook.success.audit_file_failed', $e, ['filePath' => $filePath]);
         }
 
         $txnid = (string) ($postData['merchantTransactionId'] ?? '');
@@ -2226,9 +2274,10 @@ class AccountController extends Controller
         $udf2 = (string) ($postData['udf2'] ?? '');
 
         if ($txnid === '') {
-            Log::warning('webhook_pum_success: missing merchantTransactionId', [
+            PaymentLog::warning('payu.webhook.success.missing_merchant_txn_id', [
                 'postDataKeys' => array_keys($postData),
             ]);
+
             return 'false';
         }
 
@@ -2236,10 +2285,11 @@ class AccountController extends Controller
         //order info
         $order = DB::table('temp_transactions')->where('payment_id', $txnid)->first();
 
-        if (!$order) {
-            Log::warning('webhook_pum_success: temp_transactions record not found', [
+        if (! $order) {
+            PaymentLog::warning('payu.webhook.success.temp_order_not_found', [
                 'payment_id' => $txnid,
             ]);
+
             return 'false';
         }
 
@@ -2457,10 +2507,16 @@ class AccountController extends Controller
 
     public function cron_pum_success_by_cron(Request $request)
     {
+        PaymentLog::info('payu.cron.run.start', [
+            'ip' => $request->ip(),
+        ]);
+
         $lock = null;
         try {
             $lock = Cache::lock('payu_cron_pum_success_by_cron_lock', 300);
-            if (!$lock->get()) {
+            if (! $lock->get()) {
+                PaymentLog::info('payu.cron.run.skipped_locked');
+
                 return response()->json([
                     'status' => 'skipped',
                     'reason' => 'cron already running',
@@ -2509,9 +2565,8 @@ class AccountController extends Controller
                             $verifyResponse = $this->verifyPayuPayment($txnid);
                         } catch (\Throwable $e) {
                             $summary['errors']++;
-                            Log::error('cron_pum_success_by_cron: PayU verify_payment failed', [
+                            PaymentLog::exception('payu.cron.verify_payment_failed', $e, [
                                 'payment_id' => $txnid,
-                                'error' => $e->getMessage(),
                             ]);
                             continue;
                         }
@@ -2551,9 +2606,8 @@ class AccountController extends Controller
                             $result = $this->webhook_pum_success($webhookRequest);
                         } catch (\Throwable $e) {
                             $summary['errors']++;
-                            Log::error('cron_pum_success_by_cron: webhook_pum_success failed', [
+                            PaymentLog::exception('payu.cron.webhook_replay_failed', $e, [
                                 'payment_id' => $txnid,
-                                'error' => $e->getMessage(),
                             ]);
                             continue;
                         }
@@ -2570,9 +2624,8 @@ class AccountController extends Controller
                                 $summary['success_files_written']++;
                             } catch (\Throwable $e) {
                                 $summary['errors']++;
-                                Log::error('cron_pum_success_by_cron: failed writing success-by-cron file', [
+                                PaymentLog::exception('payu.cron.success_file_write_failed', $e, [
                                     'payment_id' => $txnid,
-                                    'error' => $e->getMessage(),
                                 ]);
                             }
                         }
@@ -2580,6 +2633,8 @@ class AccountController extends Controller
 
                     return true;
                 });
+
+            PaymentLog::info('payu.cron.run.completed', ['summary' => $summary]);
 
             return response()->json([
                 'status' => 'completed',
@@ -2633,7 +2688,7 @@ class AccountController extends Controller
             throw new \RuntimeException('PayU verify_payment invalid JSON response');
         }
 
-        Log::info('cron_verify_payment_success:', [
+        PaymentLog::info('payu.cron.verify_payment_response', [
             'payment_id' => $paymentId,
             'response' => $json,
         ]);
@@ -2646,7 +2701,7 @@ class AccountController extends Controller
         $detailsMap = $verifyResponse['transaction_details'] ?? null;
 
         if (!is_array($detailsMap) || empty($detailsMap)) {
-            Log::warning('cron_pum_success_by_cron: missing transaction_details in PayU response', [
+            PaymentLog::warning('payu.cron.missing_transaction_details', [
                 'payment_id' => $paymentId,
             ]);
             return null;
@@ -2662,16 +2717,22 @@ class AccountController extends Controller
 
     public function webhook_pum_fail(Request $request)
     {
+        PaymentLog::info('payu.webhook.fail.received', [
+            'ip' => $request->ip(),
+            'keys' => array_keys($request->all()),
+        ]);
+
         $fileContent = [
             'headers' => $request->headers->all(),
             'postData' => $request->all(),
         ];
 
-        $filePath = time() . '-fail.txt';
-        Storage::disk('public')->put('webhook/fail/' . $filePath, json_encode($fileContent));
-
-        // Create the file
-        // file_put_contents($filePath, json_encode($fileContent));
+        $filePath = time().'-fail.txt';
+        try {
+            Storage::disk('public')->put('webhook/fail/'.$filePath, json_encode($fileContent));
+        } catch (\Throwable $e) {
+            PaymentLog::exception('payu.webhook.fail.audit_file_failed', $e, ['filePath' => $filePath]);
+        }
     }
 
 
