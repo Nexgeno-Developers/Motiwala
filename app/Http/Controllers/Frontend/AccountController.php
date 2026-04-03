@@ -2641,7 +2641,7 @@ class AccountController extends Controller
         return $json;
     }
 
-    private function extractPayuTransactionDetails(array $verifyResponse, string $paymentId): array|null
+    private function extractPayuTransactionDetails(array $verifyResponse, string $paymentId): ?array
     {
         $detailsMap = $verifyResponse['transaction_details'] ?? null;
 
