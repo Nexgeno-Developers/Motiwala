@@ -357,11 +357,7 @@ class PayumoneyController extends Controller
             PaymentLog::warning('payu.installment.cancel.order_not_found', ['txnid' => $txnid]);
             $errorMessage = $data['error_Message'] ?? $data['error_message'] ?? 'Payment failed or cancelled';
 
-            return view('frontend.payumoney.fail_installment', [
-                'errorMessage' => $errorMessage,
-                'data' => $data,
-                'temp_user_id' => 0,
-            ]);
+            return $this->renderInstallmentFailure($errorMessage, $data, 0);
         }
 
         Auth::guard('web')->loginUsingId($order->temp_user_id);
@@ -383,6 +379,29 @@ class PayumoneyController extends Controller
 
         $temp_user_id = $temp_user ? $temp_user->temp_user_id : 0;
 
-        return view('frontend.payumoney.fail_installment', compact('errorMessage', 'data', 'temp_user_id'));
+        return $this->renderInstallmentFailure($errorMessage, $data, $temp_user_id);
+    }
+
+    /**
+     * Prefer `fail_installment` template; if missing on the server (deploy/cache), fall back to `fail`.
+     */
+    private function renderInstallmentFailure(string $errorMessage, array $data, int $temp_user_id)
+    {
+        $data = array_merge([
+            'status' => 'unknown',
+            'txnid' => '',
+        ], $data);
+
+        return view()->first(
+            [
+                'frontend.payumoney.fail_installment',
+                'frontend.payumoney.fail',
+            ],
+            [
+                'errorMessage' => $errorMessage,
+                'data' => $data,
+                'temp_user_id' => $temp_user_id,
+            ]
+        );
     }
 }
