@@ -2311,6 +2311,10 @@ class AccountController extends Controller
                 //     'status' => 1,
                 // ]);
 
+                DB::table('users')->where('id', $order->temp_user_id)->update([
+                    'status' => 1,
+                ]);
+
                 $amount = $order->grand_total;
 
                 //update order
