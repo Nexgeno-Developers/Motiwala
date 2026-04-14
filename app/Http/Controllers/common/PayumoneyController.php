@@ -10,6 +10,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Session;
+use Illuminate\Support\Facades\View;
 use Illuminate\Support\Str;
 use Throwable;
 
@@ -392,7 +393,7 @@ class PayumoneyController extends Controller
             'txnid' => '',
         ], $data);
 
-        return view()->first(
+        return View::first(
             [
                 'frontend.payumoney.fail_installment',
                 'frontend.payumoney.fail',
