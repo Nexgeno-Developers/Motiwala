@@ -12,6 +12,8 @@ use Illuminate\Support\Facades\Validator;
 
 class AadharController extends Controller
 {
+    private const SUREPASS_TIMEOUT_SECONDS = 30;
+    private const SUREPASS_CONNECT_TIMEOUT_SECONDS = 10;
       
 /*
      function requestOtpAadhar($aadhar_no) {
@@ -76,7 +78,13 @@ class AadharController extends Controller
       $token = env('AADHAR_KYC_TOKEN');
       if (empty($token)) {
           Log::error('Surepass token missing from .env');
-          return ['response'=>'error','success'=>false,'message'=>'Server misconfiguration: AADHAR_KYC_TOKEN missing'];
+          return [
+              'response' => 'error',
+              'success' => false,
+              'stage' => 'aadhaar_initialize',
+              'retryable' => true,
+              'message' => 'Aadhaar verification service is temporarily unavailable. Please try again after some time.',
+          ];
       }
 
       // Use a public HTTPS redirect URL (use ngrok in local dev)
@@ -103,10 +111,12 @@ class AadharController extends Controller
               'Authorization: Bearer ' . $token,
               'Accept: application/json'
           ],
-          CURLOPT_TIMEOUT => 30,
+          CURLOPT_CONNECTTIMEOUT => self::SUREPASS_CONNECT_TIMEOUT_SECONDS,
+          CURLOPT_TIMEOUT => self::SUREPASS_TIMEOUT_SECONDS,
       ]);
 
       $response = curl_exec($curl);
+      $curlErrNo = curl_errno($curl);
       $curlErr  = curl_error($curl);
       $httpCode = curl_getinfo($curl, CURLINFO_HTTP_CODE);
       curl_close($curl);
@@ -126,16 +136,36 @@ class AadharController extends Controller
       ]);
 
       if (!empty($curlErr)) {
-          return ['response'=>'error','success'=>false,'message'=>'cURL error: '.$curlErr];
+          Log::warning('Surepass initialize transport error', [
+              'errno' => $curlErrNo,
+              'error' => $curlErr,
+          ]);
+
+          $message = $curlErrNo === 28
+              ? 'Aadhaar verification service is taking longer than usual. Please try again after some time.'
+              : 'Unable to connect to Aadhaar verification service. Please try again after some time.';
+
+          return [
+              'response' => 'error',
+              'success' => false,
+              'stage' => 'aadhaar_initialize',
+              'retryable' => true,
+              'message' => $message,
+          ];
       }
 
       if ($httpCode < 200 || $httpCode >= 300) {
+          $message = 'Aadhaar verification service is temporarily unavailable. Please try again after some time.';
+          if ($httpCode === 429) {
+              $message = 'Too many requests. Please wait for a minute and try again.';
+          }
           return [
               'response' => 'error',
               'success'  => false,
-              'message'  => 'Surepass API returned HTTP '.$httpCode,
-              'detail'   => $body ?? $response,
-              'status'   => $httpCode
+              'stage' => 'aadhaar_initialize',
+              'retryable' => true,
+              'message'  => $message,
+              'status'   => $httpCode,
           ];
       }
 
@@ -143,6 +173,7 @@ class AadharController extends Controller
           return [
               'response' => 'success',
               'success'  => true,
+              'stage' => 'aadhaar_initialize',
               'message'  => 'Please complete verification at DigiLocker',
               'data'     => $body['data'] ?? null
           ];
@@ -151,8 +182,9 @@ class AadharController extends Controller
       return [
           'response' => 'error',
           'success'  => false,
-          'message'  => $body['message'] ?? 'Failed to initialize digilocker flow',
-          'detail'   => $body ?? $response
+          'stage' => 'aadhaar_initialize',
+          'retryable' => true,
+          'message'  => 'Aadhaar verification could not be started right now. Please try again after some time.',
       ];
   }
 
@@ -160,24 +192,39 @@ class AadharController extends Controller
   public function aadhaarCallback($clientId)
   {
       try {
+          $token = env('AADHAR_KYC_TOKEN');
+          if (empty($token)) {
+              Log::error('Surepass token missing from .env (aadhaarCallback)');
+              return json_encode([
+                  'success' => false,
+                  'stage' => 'aadhaar_download',
+                  'retryable' => true,
+                  'status_code' => 500,
+                  'message' => 'Aadhaar verification service is temporarily unavailable. Please try again after some time.',
+              ]);
+          }
+
           $curl = curl_init();
           curl_setopt_array($curl, [
               CURLOPT_URL => 'https://kyc-api.surepass.app/api/v1/digilocker/download-aadhaar/' . $clientId,
               CURLOPT_RETURNTRANSFER => true,
               CURLOPT_ENCODING => '',
               CURLOPT_MAXREDIRS => 10,
-              CURLOPT_TIMEOUT => 0,
+              CURLOPT_CONNECTTIMEOUT => self::SUREPASS_CONNECT_TIMEOUT_SECONDS,
+              CURLOPT_TIMEOUT => self::SUREPASS_TIMEOUT_SECONDS,
               CURLOPT_FOLLOWLOCATION => true,
               CURLOPT_HTTP_VERSION => CURL_HTTP_VERSION_1_1,
               CURLOPT_CUSTOMREQUEST => 'GET',
               CURLOPT_HTTPHEADER => [
-                  'Authorization: Bearer ' . env('AADHAR_KYC_TOKEN'),
+                  'Authorization: Bearer ' . $token,
                   'Content-Type: application/json'
               ],
           ]);
 
           $response = curl_exec($curl);
+          $curlErrNo = curl_errno($curl);
           $error = curl_error($curl);
+          $httpCode = curl_getinfo($curl, CURLINFO_HTTP_CODE);
           curl_close($curl);
           // Debug log for raw API JSON
           Log::debug('Surepass Aadhaar API Raw Response', [
@@ -188,7 +235,43 @@ class AadharController extends Controller
               Log::error('Surepass Aadhaar cURL Error', ['error' => $error]);
               return json_encode([
                   'success' => false,
-                  'message' => 'API connection error: ' . $error
+                  'stage' => 'aadhaar_download',
+                  'retryable' => true,
+                  'status_code' => 0,
+                  'message' => $curlErrNo === 28
+                      ? 'Aadhaar verification service is taking longer than usual. Please try again after some time.'
+                      : 'Unable to connect to Aadhaar verification service. Please try again after some time.',
+              ]);
+          }
+
+          if ($httpCode < 200 || $httpCode >= 300) {
+              Log::warning('Surepass Aadhaar download HTTP error', [
+                  'client_id' => $clientId,
+                  'http_code' => $httpCode,
+                  'raw' => $response,
+              ]);
+
+              $message = 'Unable to fetch Aadhaar details right now. Please try again after some time.';
+              if ($httpCode === 429) {
+                  $message = 'Too many requests. Please wait for a minute and try again.';
+              }
+
+              return json_encode([
+                  'success' => false,
+                  'stage' => 'aadhaar_download',
+                  'retryable' => true,
+                  'status_code' => $httpCode,
+                  'message' => $message,
+              ]);
+          }
+
+          if (empty($response)) {
+              return json_encode([
+                  'success' => false,
+                  'stage' => 'aadhaar_download',
+                  'retryable' => true,
+                  'status_code' => 0,
+                  'message' => 'Unable to fetch Aadhaar details right now. Please try again after some time.',
               ]);
           }
 
@@ -197,7 +280,10 @@ class AadharController extends Controller
           Log::error('Surepass Aadhaar Exception', ['error' => $e->getMessage()]);
           return json_encode([
               'success' => false,
-              'message' => 'Server error: ' . $e->getMessage()
+              'stage' => 'aadhaar_download',
+              'retryable' => true,
+              'status_code' => 500,
+              'message' => 'Unable to fetch Aadhaar details right now. Please try again after some time.',
           ]);
       }
   }

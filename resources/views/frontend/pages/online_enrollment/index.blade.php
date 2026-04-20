@@ -179,6 +179,23 @@
 
         }
 
+        function normalizeMessage(message) {
+            if (Array.isArray(message)) {
+                return message.filter(Boolean).join('<br>') || 'Please try again.';
+            }
+            if (typeof message === 'string' && message.trim() !== '') return message;
+            return 'Please try again.';
+        }
+
+        function extractAjaxErrorMessage(xhr) {
+            try {
+                const json = xhr?.responseJSON;
+                if (json?.response_message?.message) return normalizeMessage(json.response_message.message);
+                if (json?.message) return normalizeMessage(json.message);
+            } catch (e) {}
+            return 'Something went wrong. Please try again after some time.';
+        }
+
         function reset_enrollment(){
             if(!confirm('This will reset your registration and delete the incomplete account data. Do you want to continue?')){
                 return;
@@ -191,6 +208,7 @@
                 data: {
                     _token: '{{ csrf_token() }}'
                 },
+                timeout: 45000,
                 success: function (response) {
                     if (response.status === 'success') {
                         toastr.success(response.message, 'Success');
@@ -201,8 +219,11 @@
                         toastr.error(response.message || 'Unable to reset. Please try again.', 'Error');
                     }
                 },
-                error: function () {
-                    toastr.error('Unable to reset right now. Please try again.', 'Error');
+                error: function (xhr, status) {
+                    const message = status === 'timeout'
+                        ? 'Request is taking longer than usual. Please try again after some time.'
+                        : extractAjaxErrorMessage(xhr);
+                    toastr.error(message, 'Error');
                 }
             });
         }
@@ -222,11 +243,12 @@
                     url: $(form).attr('action'),
                     type: "POST",
                     data: $(form).serialize(),
+                    timeout: 45000,
                     success: function (response) {
                         var rm = response.response_message || response;
                         if(response.response_message.response == 'success') {
                             
-                            toastr.success(response.response_message.message, response.response_message.response);
+                            toastr.success(normalizeMessage(response.response_message.message), response.response_message.response);
                             if (rm.url) {
                                 // Redirect if URL is provided
                                 setTimeout(function () {
@@ -242,7 +264,7 @@
                             $(form).find('button[type="submit"]').html(button);
                             $(form).find('button[type="submit"]').css('pointer-events', 'inherit');
                             
-                            toastr.error(response.response_message.message, 'Error');
+                            toastr.error(normalizeMessage(response.response_message.message), 'Error');
                             
                             // Open login modal after a short delay
                             setTimeout(function() {
@@ -256,11 +278,19 @@
                             $(form).find('button[type="submit"]').html(button);
                             $(form).find('button[type="submit"]').css('pointer-events', 'inherit');
 
-                            toastr.error(response.response_message.message, response.response_message.response);
+                            toastr.error(normalizeMessage(response.response_message.message), response.response_message.response);
 
 
                         }
                         
+                    },
+                    error: function(xhr, status) {
+                        $(form).find('button[type="submit"]').html(button);
+                        $(form).find('button[type="submit"]').css('pointer-events', 'inherit');
+                        const message = status === 'timeout'
+                            ? 'Request is taking longer than usual. Please try again after some time.'
+                            : extractAjaxErrorMessage(xhr);
+                        toastr.error(message, 'Error');
                     }
                 });
             } else {
@@ -314,6 +344,7 @@
                     url: $(form).attr('action'),
                     type: "POST",
                     data: $(form).serialize(),
+                    timeout: 45000,
                     success: function (response) {
                         var rm = response.response_message || response;
                         
@@ -325,7 +356,7 @@
                             // Show popup with plan details
                             showExistingPlanPopup(rm.plans, rm.user_id, rm.redirect_url);
                         } else if(rm.response == 'success') {
-                            toastr.success(rm.message, rm.response);
+                            toastr.success(normalizeMessage(rm.message), rm.response);
                             if (rm.url) {
                                 setTimeout(function () {
                                     window.location.href = rm.url;
@@ -338,13 +369,16 @@
                         } else {
                             $(form).find('button[type="submit"]').html(button);
                             $(form).find('button[type="submit"]').css('pointer-events', 'inherit');
-                            toastr.error(rm.message, rm.response);
+                            toastr.error(normalizeMessage(rm.message), rm.response);
                         }
                     },
                     error: function(xhr, status, error) {
                         $(form).find('button[type="submit"]').html(button);
                         $(form).find('button[type="submit"]').css('pointer-events', 'inherit');
-                        toastr.error('Something went wrong. Please try again.', 'Error');
+                        const message = status === 'timeout'
+                            ? 'Request is taking longer than usual. Please try again after some time.'
+                            : extractAjaxErrorMessage(xhr);
+                        toastr.error(message, 'Error');
                     }
                 });
             } else {
@@ -373,11 +407,15 @@
                     headers: {
                         'X-CSRF-TOKEN': csrfToken
                     },
+                    timeout: 45000,
                     success: function(response) {
-                        toastr.success(response.response_message.message, response.response_message.response);
+                        toastr.success(normalizeMessage(response.response_message.message), response.response_message.response);
                     },
-                    error: function(xhr, status, error) {
-                        toastr.error(response.response_message.message, response.response_message.response);
+                    error: function(xhr, status) {
+                        const message = status === 'timeout'
+                            ? 'Request is taking longer than usual. Please try again after some time.'
+                            : extractAjaxErrorMessage(xhr);
+                        toastr.error(message, 'Error');
                     }
                 });
             });

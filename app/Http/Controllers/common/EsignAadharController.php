@@ -16,6 +16,8 @@ use Illuminate\Http\Request;
 
 class EsignAadharController extends Controller
 {
+    private const SUREPASS_TIMEOUT_SECONDS = 30;
+    private const SUREPASS_CONNECT_TIMEOUT_SECONDS = 10;
 
     function esign_nsdl($name, $email, $phone, $plan_id){
 
@@ -56,6 +58,9 @@ class EsignAadharController extends Controller
 
         $bearer_token_dummy = env('AADHAR_ESIGN_TOKEN_DUMMY');
         Log::info('Token check', ['token_exists' => !empty($bearer_token_dummy)]);
+        if (empty($bearer_token_dummy)) {
+            return 'ESIGN_TOKEN_MISSING';
+        }
 
         $DUMMY_URL ="https://kyc-api.surepass.app";
 
@@ -87,6 +92,8 @@ class EsignAadharController extends Controller
             CURLOPT_RETURNTRANSFER => true,
             CURLOPT_CUSTOMREQUEST => 'POST',
             CURLOPT_POSTFIELDS => $payload,
+            CURLOPT_CONNECTTIMEOUT => self::SUREPASS_CONNECT_TIMEOUT_SECONDS,
+            CURLOPT_TIMEOUT => self::SUREPASS_TIMEOUT_SECONDS,
             CURLOPT_HTTPHEADER => array(
                 'Content-Type: application/json',
                 'Authorization: Bearer '.$bearer_token_dummy
@@ -97,9 +104,13 @@ class EsignAadharController extends Controller
 
         // 🔴 CRITICAL LOG
         if ($response === false) {
+            $errno = curl_errno($curl);
             Log::error('cURL Error', [
+                'errno' => $errno,
                 'error' => curl_error($curl)
             ]);
+            curl_close($curl);
+            return $errno === 28 ? 'ESIGN_TIMEOUT' : 'ESIGN_NETWORK_ERROR';
         } else {
             Log::info('Raw API Response', ['response' => $response]);
         }
@@ -114,31 +125,31 @@ class EsignAadharController extends Controller
                 'response' => $response,
                 'json_error' => json_last_error_msg()
             ]);
-            return 'Invalid JSON response from API';
+            return 'ESIGN_INVALID_JSON';
         }
 
         Log::info('Decoded Response', ['decoded' => $res_response]);
 
         if(isset($res_response->errors)){
             Log::error('API Error Returned', ['errors' => $res_response->errors]);
-            return 'error Generating link';
+            return 'ESIGN_INIT_FAILED';
         } 
 
         if(!isset($res_response->status_code)){
             Log::error('Missing status_code in response', ['response' => $res_response]);
-            return 'Invalid API response';
+            return 'ESIGN_INVALID_RESPONSE';
         }
 
         if($res_response->status_code != 200){
             Log::error('API status not 200', ['status_code' => $res_response->status_code]);
-            return 'error Generating link';
+            return 'ESIGN_INIT_FAILED';
         }
 
         $client_id = $res_response->data->client_id ?? null;
 
         if(!$client_id){
             Log::error('Client ID missing', ['response' => $res_response]);
-            return 'Client ID missing';
+            return 'ESIGN_CLIENT_ID_MISSING';
         }
 
         Log::info('Client ID', ['client_id' => $client_id]);
@@ -207,6 +218,9 @@ class EsignAadharController extends Controller
     function get_upload_link($client_id){
 
         $bearer_token_dummy = env('AADHAR_ESIGN_TOKEN_DUMMY');
+        if (empty($bearer_token_dummy)) {
+            return false;
+        }
 
         // $DUMMY_URL = "https://sandbox.surepass.io";
         $DUMMY_URL ="https://kyc-api.surepass.app";
@@ -218,7 +232,8 @@ class EsignAadharController extends Controller
             CURLOPT_RETURNTRANSFER => true,
             CURLOPT_ENCODING => '',
             CURLOPT_MAXREDIRS => 10,
-            CURLOPT_TIMEOUT => 0,
+            CURLOPT_CONNECTTIMEOUT => self::SUREPASS_CONNECT_TIMEOUT_SECONDS,
+            CURLOPT_TIMEOUT => self::SUREPASS_TIMEOUT_SECONDS,
             CURLOPT_FOLLOWLOCATION => true,
             CURLOPT_HTTP_VERSION => CURL_HTTP_VERSION_1_1,
             CURLOPT_CUSTOMREQUEST => 'POST',
@@ -232,7 +247,12 @@ class EsignAadharController extends Controller
         ));
 
         $response = curl_exec($curl);
-
+        if ($response === false) {
+            Log::error('get_upload_link cURL error', [
+                'errno' => curl_errno($curl),
+                'error' => curl_error($curl),
+            ]);
+        }
         curl_close($curl);
         return $response;
 
@@ -306,7 +326,8 @@ class EsignAadharController extends Controller
             CURLOPT_RETURNTRANSFER => true,
             CURLOPT_ENCODING => '',
             CURLOPT_MAXREDIRS => 10,
-            CURLOPT_TIMEOUT => 0,
+            CURLOPT_CONNECTTIMEOUT => self::SUREPASS_CONNECT_TIMEOUT_SECONDS,
+            CURLOPT_TIMEOUT => self::SUREPASS_TIMEOUT_SECONDS,
             CURLOPT_FOLLOWLOCATION => true,
             CURLOPT_HTTP_VERSION => CURL_HTTP_VERSION_1_1,
             CURLOPT_CUSTOMREQUEST => 'POST',
@@ -322,6 +343,12 @@ class EsignAadharController extends Controller
         ));
 
         $response = curl_exec($curl);
+        if ($response === false) {
+            Log::error('upload_pdf cURL error', [
+                'errno' => curl_errno($curl),
+                'error' => curl_error($curl),
+            ]);
+        }
 
         curl_close($curl);
         return $response;
@@ -332,6 +359,9 @@ class EsignAadharController extends Controller
     function esign_check_status($client_id){
 
         $bearer_token_dummy = env('AADHAR_ESIGN_TOKEN_DUMMY');
+        if (empty($bearer_token_dummy)) {
+            return false;
+        }
 
         // $DUMMY_URL = "https://sandbox.surepass.io";
         $DUMMY_URL ="https://kyc-api.surepass.app";
@@ -343,7 +373,8 @@ class EsignAadharController extends Controller
             CURLOPT_RETURNTRANSFER => true,
             CURLOPT_ENCODING => '',
             CURLOPT_MAXREDIRS => 10,
-            CURLOPT_TIMEOUT => 0,
+            CURLOPT_CONNECTTIMEOUT => self::SUREPASS_CONNECT_TIMEOUT_SECONDS,
+            CURLOPT_TIMEOUT => self::SUREPASS_TIMEOUT_SECONDS,
             CURLOPT_FOLLOWLOCATION => true,
             CURLOPT_HTTP_VERSION => CURL_HTTP_VERSION_1_1,
             CURLOPT_CUSTOMREQUEST => 'GET',
@@ -353,6 +384,12 @@ class EsignAadharController extends Controller
         ));
 
         $response = curl_exec($curl);
+        if ($response === false) {
+            Log::error('esign_check_status cURL error', [
+                'errno' => curl_errno($curl),
+                'error' => curl_error($curl),
+            ]);
+        }
 
         curl_close($curl);
 
@@ -366,6 +403,9 @@ class EsignAadharController extends Controller
     function download_esign($client_id){
 
         $bearer_token_dummy = env('AADHAR_ESIGN_TOKEN_DUMMY');
+        if (empty($bearer_token_dummy)) {
+            return 'ESIGN_TOKEN_MISSING';
+        }
 
         // $DUMMY_URL = "https://sandbox.surepass.io";
         $DUMMY_URL ="https://kyc-api.surepass.app";
@@ -377,7 +417,8 @@ class EsignAadharController extends Controller
           CURLOPT_RETURNTRANSFER => true,
           CURLOPT_ENCODING => '',
           CURLOPT_MAXREDIRS => 10,
-          CURLOPT_TIMEOUT => 0,
+          CURLOPT_CONNECTTIMEOUT => self::SUREPASS_CONNECT_TIMEOUT_SECONDS,
+          CURLOPT_TIMEOUT => self::SUREPASS_TIMEOUT_SECONDS,
           CURLOPT_FOLLOWLOCATION => true,
           CURLOPT_HTTP_VERSION => CURL_HTTP_VERSION_1_1,
           CURLOPT_CUSTOMREQUEST => 'GET',
@@ -387,11 +428,27 @@ class EsignAadharController extends Controller
         ));
         
         $response = curl_exec($curl);
+        if ($response === false) {
+            $errno = curl_errno($curl);
+            Log::error('download_esign cURL error', [
+                'errno' => $errno,
+                'error' => curl_error($curl),
+            ]);
+            curl_close($curl);
+            return $errno === 28 ? 'ESIGN_TIMEOUT' : 'ESIGN_NETWORK_ERROR';
+        }
         
         curl_close($curl);
         $result = $response;
 
         $result = json_decode($result);
+        if ($result === null) {
+            Log::error('download_esign JSON decode failed', [
+                'response' => $response,
+                'json_error' => json_last_error_msg(),
+            ]);
+            return 'ESIGN_INVALID_JSON';
+        }
 
         if($result->success == true){
 
@@ -414,7 +471,20 @@ class EsignAadharController extends Controller
             }
 
             // Download the PDF file and save it to the storage folder
-            $fileContents = file_get_contents($pdfUrl);
+            $context = stream_context_create([
+                'http' => [
+                    'timeout' => self::SUREPASS_TIMEOUT_SECONDS,
+                ],
+                'ssl' => [
+                    'verify_peer' => true,
+                    'verify_peer_name' => true,
+                ],
+            ]);
+            $fileContents = @file_get_contents($pdfUrl, false, $context);
+            if ($fileContents === false) {
+                Log::error('download_esign failed to download pdf', ['pdfUrl' => $pdfUrl]);
+                return 'ESIGN_SIGNED_PDF_DOWNLOAD_FAILED';
+            }
             $path = Storage::disk('public')->put('esign_pdf/' . $PDFName, $fileContents);
             Storage::disk('public')->delete('generate_pdf/generated_pdf_' . $client_id . '.pdf');
 

@@ -32,6 +32,15 @@ use App\Support\PaymentLog;
 
 class AccountController extends Controller
 {
+    private function firstMessage($message): string
+    {
+        if (is_array($message)) {
+            $first = reset($message);
+            return is_string($first) ? $first : 'Please check the entered details and try again.';
+        }
+
+        return is_string($message) && $message !== '' ? $message : 'Please try again.';
+    }
 
 
 
@@ -770,9 +779,9 @@ class AccountController extends Controller
             $rsp_msg = $this->esign_aadhar_verify_request_otp($request);
         } elseif ($param == "esign-verify") {
 
-            $rsp_msg = $this->esign_verify();
+            $rsp_msg = $this->esign_verify($request);
 
-            if ($rsp_msg = "true") {
+            if (!empty($rsp_msg['response']) && $rsp_msg['response'] === 'success') {
 
                 $userId = Session::get('temp_user_id') ?? auth()->user()->id;
 
@@ -782,6 +791,11 @@ class AccountController extends Controller
                 if(is_null($userdetails)){
 
                     Session::put('step', 8);
+                    session()->flash('toastr', [
+                        'type' => 'success',
+                        'message' => $rsp_msg['message'] ?? 'eSign completed successfully.',
+                        'title' => 'Success'
+                    ]);
 
                     if(Session::has('temp_user_id')){
                         return redirect()->route('account.new.enrollment.page');
@@ -792,9 +806,19 @@ class AccountController extends Controller
                 }
 
                 Session::put('step', 12);
+                session()->flash('toastr', [
+                    'type' => 'success',
+                    'message' => $rsp_msg['message'] ?? 'eSign completed successfully.',
+                    'title' => 'Success'
+                ]);
 
             } else {
                 Session::put('step', 8);
+                session()->flash('toastr', [
+                    'type' => 'error',
+                    'message' => $rsp_msg['message'] ?? 'eSign service is temporarily unavailable. Please try again after some time.',
+                    'title' => 'Error'
+                ]);
             }
 
             // return redirect()->route('account.new.enrollment.page');
@@ -1032,14 +1056,16 @@ class AccountController extends Controller
     public function aadhar_verify_request_otp($request)
     {
         $validator = Validator::make($request->all(), [
-            //'aadhar' => 'required|digits:12|same:aadhar_conform',
-            'aadhar' => 'required|digits:12',
-            // 'aadhar_conform' => 'required|digits:12',
+            'aadhar' => ['required', 'digits:12'],
+        ], [
+            'aadhar.required' => 'Please enter your Aadhaar number.',
+            'aadhar.digits' => 'Please enter a valid 12-digit Aadhaar number.',
         ]);
 
         if ($validator->fails()) {
             $rsp_msg['response'] = 'error';
-            $rsp_msg['message']  = $validator->errors()->all();
+            $rsp_msg['message']  = $validator->errors()->first();
+            $rsp_msg['errors']  = $validator->errors();
 
             return $rsp_msg;
         }
@@ -1061,42 +1087,91 @@ class AccountController extends Controller
 
             if ($user) {
                 $rsp_msg['response'] = 'error';
-                $rsp_msg['message']  = "this No : $request->aadhar Already registered";
+                $rsp_msg['message']  = 'This Aadhaar number is already registered.';
 
                 return $rsp_msg;
             }
         }
 
-        // Call Surepass initialize (new flow)
-        $initResp = (new AadharController)->initializeAadhaar($request);
-        if ($initResp instanceof \Illuminate\Http\JsonResponse) {
-            $initResp = $initResp->getData(true);
-        }
+        try {
+            $initResp = (new AadharController)->initializeAadhaar($request);
+            if ($initResp instanceof \Illuminate\Http\JsonResponse) {
+                $initResp = $initResp->getData(true);
+            }
 
-        if (!empty($initResp['response']) && $initResp['response'] === 'success') {
-            session(['customer_aadhar_clientId' => $initResp['data']['client_id'] ?? null]);
-            session(['aadhar_no' => $request->aadhar]);
+            if (!empty($initResp['response']) && $initResp['response'] === 'success') {
+                $url = $initResp['data']['url'] ?? null;
+                if (empty($url)) {
+                    return [
+                        'response' => 'error',
+                        'stage' => 'aadhaar_initialize',
+                        'message' => 'Aadhaar verification service is temporarily unavailable. Please try again after some time.',
+                    ];
+                }
 
-            return [
-                'response' => 'success',
-                'message'  => "Redirect user to DigiLocker for Aadhaar verification.",
-                'url' => $initResp['data']['url'] ?? null
-            ];
-        } else {
+                session(['customer_aadhar_clientId' => $initResp['data']['client_id'] ?? null]);
+                session(['aadhar_no' => $request->aadhar]);
+
+                return [
+                    'response' => 'success',
+                    'stage' => 'aadhaar_initialize',
+                    'message'  => 'Redirecting you to DigiLocker for Aadhaar verification.',
+                    'url' => $url,
+                ];
+            }
+
             return [
                 'response' => 'error',
-                'message'  => $initResp['message'] ?? "Failed to initialize DigiLocker verification."
+                'stage' => $initResp['stage'] ?? 'aadhaar_initialize',
+                'message'  => $initResp['message'] ?? 'Aadhaar verification service is temporarily unavailable. Please try again after some time.',
+            ];
+        } catch (\Throwable $e) {
+            Log::error('aadhar_verify_request_otp failed', [
+                'ip' => $request->ip(),
+                'error' => $e->getMessage(),
+            ]);
+
+            return [
+                'response' => 'error',
+                'stage' => 'aadhaar_initialize',
+                'message' => 'Aadhaar verification service is temporarily unavailable. Please try again after some time.',
             ];
         }
     }
     public function resendAadharOtp($request)
     {
         $aadhar = Session::get('aadhar_no');
-        (new AadharController)->initializeAadhaarForResend($aadhar);
-        return [
-            'response' => 'success',
-            'message'  => "Please complete Aadhaar verification at DigiLocker",
-        ];
+        try {
+            $initResp = (new AadharController)->initializeAadhaarForResend($aadhar);
+            if ($initResp instanceof \Illuminate\Http\JsonResponse) {
+                $initResp = $initResp->getData(true);
+            }
+
+            if (!empty($initResp['response']) && $initResp['response'] === 'success') {
+                return [
+                    'response' => 'success',
+                    'stage' => 'aadhaar_initialize',
+                    'message'  => 'Please complete Aadhaar verification at DigiLocker.',
+                    'url' => $initResp['data']['url'] ?? null,
+                ];
+            }
+
+            return [
+                'response' => 'error',
+                'stage' => $initResp['stage'] ?? 'aadhaar_initialize',
+                'message' => $initResp['message'] ?? 'Aadhaar verification service is temporarily unavailable. Please try again after some time.',
+            ];
+        } catch (\Throwable $e) {
+            Log::error('resendAadharOtp failed', [
+                'error' => $e->getMessage(),
+            ]);
+
+            return [
+                'response' => 'error',
+                'stage' => 'aadhaar_initialize',
+                'message' => 'Aadhaar verification service is temporarily unavailable. Please try again after some time.',
+            ];
+        }
 
         // if (!empty($requestOtp->success) && $requestOtp->success === true) {
         //     session(['customer_aadhar_clientId' => $requestOtp->data->client_id ?? null]);
@@ -1234,87 +1309,106 @@ class AccountController extends Controller
 
     public function aadhar_otp_verify(Request $request)
     {
-        $clientId = $request->get('client_id');
+        try {
+            $clientId = $request->get('client_id');
 
-        // Log the incoming request
-        Log::debug('Aadhaar Verify - Incoming Request', [
-            'client_id' => $clientId
-        ]);
-
-        if (!$clientId) {
-            return [
-                'response' => 'error',
-                'message' => 'Missing client_id from Surepass callback.'
-            ];
-        }
-
-        // Call Surepass Aadhaar Download API
-        $verify = (new AadharController)->aadhaarCallback($clientId);
-
-        // Log the raw JSON from Surepass
-        Log::debug('Aadhaar Verify - Raw API Response', [
-            'raw_json' => $verify
-        ]);
-
-        $verify = json_decode($verify);
-
-        // Log the parsed API response
-        Log::debug('Aadhaar Verify - Parsed Response', [
-            'parsed' => $verify
-        ]);
-
-        if (!empty($verify->success) && $verify->success === true) {
-            $xmlData = $verify->data->aadhaar_xml_data ?? null;
-
-            // Log extracted Aadhaar details
-            Log::debug('Aadhaar Verify - Extracted Aadhaar Data', [
-                'masked_aadhaar' => $xmlData->masked_aadhaar ?? null,
-                'full_name' => $xmlData->full_name ?? null,
-                'dob' => $xmlData->dob ?? null,
-                'address' => $xmlData->full_address ?? null
+            Log::debug('Aadhaar Verify - Incoming Request', [
+                'client_id' => $clientId
             ]);
 
-            // Update DB with eKYC & Aadhaar number
-            DB::table('userdetails')
-                ->where('user_id', Session::get('temp_user_id'))
-                ->update([
-                    'ekyc' => json_encode($verify),
-                    'aadhar_number' => Session::get('aadhar_no'),
-                    // 'aadhar_number' => $xmlData->masked_aadhaar ?? Session::get('aadhar_no'),
+            if (!$clientId) {
+                return [
+                    'response' => 'error',
+                    'stage' => 'aadhaar_download',
+                    'message' => 'Aadhaar verification could not be completed. Please try again after some time.',
+                ];
+            }
+
+            if (!Session::has('temp_user_id') || empty(Session::get('temp_user_id'))) {
+                return [
+                    'response' => 'error',
+                    'stage' => 'aadhaar_download',
+                    'message' => 'Your session has expired. Please start the verification again.',
+                ];
+            }
+
+            $verifyRaw = (new AadharController)->aadhaarCallback($clientId);
+
+            Log::debug('Aadhaar Verify - Raw API Response', [
+                'raw_json' => $verifyRaw
+            ]);
+
+            $verify = json_decode($verifyRaw);
+            if ($verify === null) {
+                return [
+                    'response' => 'error',
+                    'stage' => 'aadhaar_download',
+                    'message' => 'Aadhaar verification service is taking longer than usual. Please try again after some time.',
+                ];
+            }
+
+            Log::debug('Aadhaar Verify - Parsed Response', [
+                'parsed' => $verify
+            ]);
+
+            if (!empty($verify->success) && $verify->success === true) {
+                $xmlData = $verify->data->aadhaar_xml_data ?? null;
+                if (!$xmlData) {
+                    return [
+                        'response' => 'error',
+                        'stage' => 'aadhaar_download',
+                        'message' => 'We could not fetch your Aadhaar details right now. Please try again after some time.',
+                    ];
+                }
+
+                Log::debug('Aadhaar Verify - Extracted Aadhaar Data', [
+                    'masked_aadhaar' => $xmlData->masked_aadhaar ?? null,
+                    'full_name' => $xmlData->full_name ?? null,
+                    'dob' => $xmlData->dob ?? null,
                 ]);
 
-            $profileImage = $xmlData->profile_image ?? null;
-            $fullName = $xmlData->full_name ?? null;
-            $address = $xmlData->address ?? null;
-            $zip = $xmlData->zip ?? null;
-            $dob = $xmlData->dob ?? null;
-            $care_of = $xmlData->care_of ?? null;
-            $mobile = $xmlData->mobile_hash ?? null;
+                DB::table('userdetails')
+                    ->where('user_id', Session::get('temp_user_id'))
+                    ->update([
+                        'ekyc' => json_encode($verify),
+                        'aadhar_number' => Session::get('aadhar_no'),
+                    ]);
 
-            $customer_detail = [
-                'profileImage' => $profileImage,
-                'name' => $fullName,
-                'address' => $address,
-                'zip' => $zip,
-                'dob' => $dob,
-                'care_of' => $care_of,
-                'mobile' => $mobile,
-            ];
-            Session::put('customer_detail', $customer_detail);
-            Session::put('step', 5);
+                $customer_detail = [
+                    'profileImage' => $xmlData->profile_image ?? null,
+                    'name' => $xmlData->full_name ?? null,
+                    'address' => $xmlData->address ?? null,
+                    'zip' => $xmlData->zip ?? null,
+                    'dob' => $xmlData->dob ?? null,
+                    'care_of' => $xmlData->care_of ?? null,
+                    'mobile' => $xmlData->mobile_hash ?? null,
+                ];
+                Session::put('customer_detail', $customer_detail);
+                Session::put('step', 5);
 
-            return [
-                'response' => 'success',
-                'message' => 'Aadhaar verified successfully!'
-            ];
-            // return true;
-        } else {
-            // return false;
-            // Return the actual API error message
-            $errorMsg = $verify->message ?? 'Aadhaar verification failed!';
+                return [
+                    'response' => 'success',
+                    'stage' => 'aadhaar_download',
+                    'message' => 'Aadhaar verified successfully!',
+                ];
+            }
+
+            $errorMsg = $verify->message ?? 'Aadhaar verification failed. Please try again after some time.';
             return [
                 'response' => 'error',
-                'message' => $errorMsg
+                'stage' => $verify->stage ?? 'aadhaar_download',
+                'message' => $errorMsg,
+            ];
+        } catch (\Throwable $e) {
+            Log::error('aadhar_otp_verify failed', [
+                'ip' => $request->ip(),
+                'error' => $e->getMessage(),
+            ]);
+
+            return [
+                'response' => 'error',
+                'stage' => 'aadhaar_download',
+                'message' => 'Aadhaar verification service is taking longer than usual. Please try again after some time.',
             ];
         }
     }
@@ -1734,7 +1828,8 @@ class AccountController extends Controller
 
         if ($validator->fails()) {
             $rsp_msg['response'] = 'error';
-            $rsp_msg['message']  = $validator->errors()->all();
+            $rsp_msg['message']  = $validator->errors()->first();
+            $rsp_msg['errors']  = $validator->errors();
 
             return $rsp_msg;
         }
@@ -1753,102 +1848,113 @@ class AccountController extends Controller
         // $esign = (new EsignAadharController)->esign_nsdl($request->name, $request->email, $request->phone);
         //$esign = json_decode($esign);
 
-        if (!$esign) {
-            // Handle the error case
-            $rsp_msg['response'] = 'error';
-            $rsp_msg['message'] = 'Failed to Verify, please try Again';
+        if (!is_object($esign)) {
+            $code = is_string($esign) ? $esign : 'ESIGN_UNKNOWN_ERROR';
+            $message = 'eSign service is temporarily unavailable. Please try again after some time.';
 
-            return $rsp_msg;
+            if ($code === 'ESIGN_TIMEOUT') {
+                $message = 'eSign service is taking longer than usual. Please try again after some time.';
+            } elseif ($code === 'ESIGN_NETWORK_ERROR') {
+                $message = 'Unable to connect to eSign service. Please try again after some time.';
+            } elseif ($code === 'ESIGN_SIGNED_PDF_DOWNLOAD_FAILED') {
+                $message = 'eSign completed, but we could not download the signed document. Please try again after some time.';
+            } elseif (in_array($code, ['ESIGN_INVALID_JSON', 'ESIGN_INVALID_RESPONSE', 'ESIGN_INIT_FAILED', 'ESIGN_CLIENT_ID_MISSING', 'ESIGN_TOKEN_MISSING'], true)) {
+                $message = 'eSign service is temporarily unavailable. Please try again after some time.';
+            }
+
+            return [
+                'response' => 'error',
+                'stage' => 'esign_initialize',
+                'message' => $message,
+            ];
         }
 
-        if ($esign == "Invalid JSON response from API") {
-            // Handle the error case
-            $rsp_msg['response'] = 'error';
-            $rsp_msg['message'] = 'Failed to Generating Verify link, Please Try Again';
-
-            return $rsp_msg;
+        $clientId = $esign->data->client_id ?? null;
+        $url = $esign->data->url ?? null;
+        if (empty($clientId) || empty($url)) {
+            return [
+                'response' => 'error',
+                'stage' => 'esign_initialize',
+                'message' => 'eSign service is temporarily unavailable. Please try again after some time.',
+            ];
         }
 
-        if ($esign == "Invalid API response") {
-            // Handle the error case
-            $rsp_msg['response'] = 'error';
-            $rsp_msg['message'] = 'Failed to Generating Verify link, Please Try Again';
-
-            return $rsp_msg;
-        }
-
-        if ($esign == "Client ID missing") {
-            // Handle the error case
-            $rsp_msg['response'] = 'error';
-            $rsp_msg['message'] = 'Failed to Generating Verify link, Please Try Again';
-
-            return $rsp_msg;
-        }
-
-        if ($esign == "error Generating link") {
-            // Handle the error case
-            $rsp_msg['response'] = 'error';
-            $rsp_msg['message'] = 'Failed to Generating Verify link, Please Try Again';
-
-            return $rsp_msg;
-        }
-
-        if ($esign == "Invalid upload link response") {
-            // Handle the error case
-            $rsp_msg['response'] = 'error';
-            $rsp_msg['message'] = 'Failed to Generating Upload Term PDF link, Please Try Again';
-
-            return $rsp_msg;
-        }
-
-        if ($esign == "error Generating upload link") {
-            // Handle the error case
-            $rsp_msg['response'] = 'error';
-            $rsp_msg['message'] = 'Failed to Generating Upload Term PDF link, Please Try Again';
-
-            return $rsp_msg;
-        }
-
-        if ($esign == "error uploading pdf") {
-            // Handle the error case
-            $rsp_msg['response'] = 'error';
-            $rsp_msg['message'] = 'Failed to Upload PDF, Please Try Again';
-
-            return $rsp_msg;
-        }
-
-        Session::put('client_id', $esign->data->client_id);
+        Session::put('client_id', $clientId);
 
         $rsp_msg['response'] = 'success';
-        $rsp_msg['message']  = "Verified link generated successfully. Please proceed to E-sign";
-        $rsp_msg['url']  = $esign->data->url;
+        $rsp_msg['stage'] = 'esign_initialize';
+        $rsp_msg['message']  = "Redirecting you to eSign verification.";
+        $rsp_msg['url']  = $url;
 
 
         return $rsp_msg;
     }
 
 
-    public function esign_verify()
+    public function esign_verify(Request $request)
     {
+        try {
+            $client_id = Session::get('client_id');
+            if (empty($client_id)) {
+                return [
+                    'response' => 'error',
+                    'stage' => 'esign_status',
+                    'message' => 'eSign session expired. Please start eSign again.',
+                ];
+            }
 
-        $client_id = Session::get('client_id');
+            $statusRaw = (new EsignAadharController)->esign_check_status($client_id);
+            if ($statusRaw === false || empty($statusRaw)) {
+                return [
+                    'response' => 'error',
+                    'stage' => 'esign_status',
+                    'message' => 'eSign service is taking longer than usual. Please try again after some time.',
+                ];
+            }
 
-        $esign = (new EsignAadharController)->esign_check_status($client_id);
-        $esign = json_decode($esign);
+            $status = json_decode($statusRaw);
+            if ($status === null) {
+                return [
+                    'response' => 'error',
+                    'stage' => 'esign_status',
+                    'message' => 'eSign service is temporarily unavailable. Please try again after some time.',
+                ];
+            }
 
-        if ($esign->success == true) {
-            $download_pdf = (new EsignAadharController)->download_esign($client_id);
+            if (!empty($status->success) && $status->success === true) {
+                $download = (new EsignAadharController)->download_esign($client_id);
+                if ($download !== "true") {
+                    return [
+                        'response' => 'error',
+                        'stage' => 'esign_download',
+                        'message' => 'eSign completed, but we could not download the signed document. Please try again after some time.',
+                    ];
+                }
 
-            DB::table('users')->where('id', Session::get('temp_user_id'))->update([
-                'step' => 8,
+                return [
+                    'response' => 'success',
+                    'stage' => 'esign_download',
+                    'message' => 'eSign completed successfully.',
+                ];
+            }
+
+            return [
+                'response' => 'error',
+                'stage' => 'esign_status',
+                'message' => $status->message ?? 'eSign is not completed yet. Please try again after some time.',
+            ];
+        } catch (\Throwable $e) {
+            Log::error('esign_verify failed', [
+                'ip' => $request->ip(),
+                'error' => $e->getMessage(),
             ]);
 
-            $result = "true";
-        } else {
-            $result = "false";
+            return [
+                'response' => 'error',
+                'stage' => 'esign_status',
+                'message' => 'eSign service is temporarily unavailable. Please try again after some time.',
+            ];
         }
-
-        return $result;
     }
 
 
