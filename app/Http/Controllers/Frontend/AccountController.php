@@ -2246,6 +2246,7 @@ class AccountController extends Controller
             Session::put('temp_user_id', $already->user_id);
             Session::put('step', 13);
             Session::put('payment', 1);
+            Session::put('transactions_id', $already->id);
 
             session()->flash('toastr', [
                 'type' => 'success',
@@ -2269,6 +2270,18 @@ class AccountController extends Controller
 
         if (($order->payment_status ?? '') === 'paid') {
             PaymentLog::info('payu.registration.callback.idempotent_skip', ['txnid' => $txnid]);
+
+            $existingTransactionId = DB::table('transactions')
+                ->where('payment_id', $txnid)
+                ->where('payment_status', 'paid')
+                ->value('id');
+
+            Session::put('step', 13);
+            Session::put('payment', 1);
+            Session::put('temp_user_id', (int) $order->temp_user_id);
+            if ($existingTransactionId) {
+                Session::put('transactions_id', (int) $existingTransactionId);
+            }
 
             session()->flash('toastr', [
                 'type' => 'success',
