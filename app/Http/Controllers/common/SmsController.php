@@ -5,10 +5,13 @@ namespace App\Http\Controllers\Common;
 use App\Http\Controllers\Controller;
 use Illuminate\Support\Facades\DB;
 use Carbon\Carbon;
+use Illuminate\Support\Facades\Log;
 
 
 class SmsController extends Controller
 {
+    private const SMS_GATEWAY_TIMEOUT_SECONDS = 20;
+    private const SMS_GATEWAY_CONNECT_TIMEOUT_SECONDS = 10;
 
     public function smsgatewayhub_registration_otp($phone, $otp)
     {
@@ -53,14 +56,46 @@ class SmsController extends Controller
     {
         $api_key = env('SMSGHUB_API_KEY');
         $sender_id = env('SMSGHUB_SENDER2');
-        
-        
-        $ch = curl_init('https://www.smsgatewayhub.com/api/mt/SendSMS?APIKey='.$api_key.'&senderid='.$sender_id.'&channel=2&DCS=0&flashsms=0&number='.$phone.'&text='.$msg.'&route=1');
-        curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+
+        if (empty($api_key) || empty($sender_id)) {
+            Log::error('SMSGatewayHub env missing', [
+                'SMSGHUB_API_KEY' => (bool) $api_key,
+                'SMSGHUB_SENDER2' => (bool) $sender_id,
+            ]);
+            return false;
+        }
+
+        $url = 'https://www.smsgatewayhub.com/api/mt/SendSMS?APIKey='.$api_key.'&senderid='.$sender_id.'&channel=2&DCS=0&flashsms=0&number='.$phone.'&text='.$msg.'&route=1';
+        $ch = curl_init($url);
+        curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, true);
         curl_setopt($ch,CURLOPT_POST,1);
         curl_setopt($ch,CURLOPT_POSTFIELDS,"");
         curl_setopt($ch, CURLOPT_RETURNTRANSFER,2);
+        curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, self::SMS_GATEWAY_CONNECT_TIMEOUT_SECONDS);
+        curl_setopt($ch, CURLOPT_TIMEOUT, self::SMS_GATEWAY_TIMEOUT_SECONDS);
         $response = curl_exec($ch);
+        $errno = curl_errno($ch);
+        $error = curl_error($ch);
+        $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        curl_close($ch);
+
+        if ($response === false || $errno) {
+            Log::warning('SMSGatewayHub transport error', [
+                'phone' => $phone,
+                'errno' => $errno,
+                'error' => $error,
+            ]);
+            return false;
+        }
+
+        if ($httpCode < 200 || $httpCode >= 300) {
+            Log::warning('SMSGatewayHub HTTP error', [
+                'phone' => $phone,
+                'httpCode' => $httpCode,
+                'response' => $response,
+            ]);
+            return false;
+        }
         return $response;
     }
 

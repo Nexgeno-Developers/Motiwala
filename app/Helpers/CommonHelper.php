@@ -6,6 +6,7 @@ use App\Models\BusinessSetting;
 //use App\Models\Contact;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 
 
     if (!function_exists('datetimeFormatter')) {
@@ -112,6 +113,14 @@ use Illuminate\Support\Facades\Http;
             
             // API key
             $apiKey = env('SMTP_API');
+            if (empty($apiKey)) {
+                Log::error('Brevo SMTP_API missing in env');
+                return false;
+            }
+            if (empty($to)) {
+                Log::warning('sendEmail called without recipient');
+                return false;
+            }
             
             // Data to be sent
             $data = array(
@@ -146,6 +155,8 @@ use Illuminate\Support\Facades\Http;
             curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
             curl_setopt($ch, CURLOPT_POST, true);
             curl_setopt($ch, CURLOPT_POSTFIELDS, $postData);
+            curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 10);
+            curl_setopt($ch, CURLOPT_TIMEOUT, 30);
             curl_setopt($ch, CURLOPT_HTTPHEADER, array(
                 'accept: application/json',
                 'api-key: ' . $apiKey,
@@ -154,9 +165,32 @@ use Illuminate\Support\Facades\Http;
             
             // Execute cURL session
             $response = curl_exec($ch);
+            $errno = curl_errno($ch);
+            $error = curl_error($ch);
+            $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
             
             // Close cURL session
             curl_close($ch);
+
+            if ($response === false || $errno) {
+                Log::error('sendEmail transport error', [
+                    'to' => $to,
+                    'errno' => $errno,
+                    'error' => $error,
+                ]);
+                return false;
+            }
+
+            if ($httpCode < 200 || $httpCode >= 300) {
+                Log::warning('sendEmail HTTP error', [
+                    'to' => $to,
+                    'httpCode' => $httpCode,
+                    'response' => $response,
+                ]);
+                return false;
+            }
+
+            return $response;
         
         }  
     }
@@ -177,26 +211,62 @@ use Illuminate\Support\Facades\Http;
             		
             //$info = file_get_contents("http://ipinfo.io/{$ip}/geo");
             
+            $token = env('IPINFO_API_TOKEN');
+            if (empty($token)) {
+                return json_encode([
+                    'ip' => $ip,
+                    'city' => '-',
+                    'region' => '-',
+                    'country' => '-',
+                    'loc' => '-',
+                    'postal' => '-',
+                    'timezone' => '-',
+                ]);
+            }
+
             $curl = curl_init();
-            
-            curl_setopt($curl, CURLOPT_URL, 'ipinfo.io/'.$ip.'?token='.env('IPINFO_API_TOKEN'));
+             
+            curl_setopt($curl, CURLOPT_URL, 'https://ipinfo.io/'.$ip.'?token='.$token);
             curl_setopt($curl, CURLOPT_RETURNTRANSFER, true);
             curl_setopt($curl, CURLOPT_ENCODING, '');
             curl_setopt($curl, CURLOPT_MAXREDIRS, 10);
-            curl_setopt($curl, CURLOPT_TIMEOUT, 0);
+            curl_setopt($curl, CURLOPT_CONNECTTIMEOUT, 5);
+            curl_setopt($curl, CURLOPT_TIMEOUT, 10);
             curl_setopt($curl, CURLOPT_FOLLOWLOCATION, true);
             curl_setopt($curl, CURLOPT_HTTP_VERSION, CURL_HTTP_VERSION_1_1);
             curl_setopt($curl, CURLOPT_CUSTOMREQUEST, 'GET');
-            
+             
             $info = curl_exec($curl);
+            $errno = curl_errno($curl);
+            $error = curl_error($curl);
+            $httpCode = curl_getinfo($curl, CURLINFO_HTTP_CODE);
             curl_close($curl);
-            
-            if(!empty($info)){
-                return $info; //return in json
-            }else{
-                $info = '{ "ip": "none", "city": "none", "region": "none", "country": "none", "loc": "none", "postal": "none", "timezone": "none", "readme": "none" }';
+             
+            if ($info === false || $errno) {
+                Log::warning('ip_info transport error', [
+                    'ip' => $ip,
+                    'errno' => $errno,
+                    'error' => $error,
+                ]);
+            } elseif ($httpCode < 200 || $httpCode >= 300) {
+                Log::warning('ip_info HTTP error', [
+                    'ip' => $ip,
+                    'httpCode' => $httpCode,
+                    'response' => $info,
+                ]);
+            } elseif (!empty($info)) {
                 return $info; //return in json
             }
+
+            return json_encode([
+                'ip' => $ip,
+                'city' => '-',
+                'region' => '-',
+                'country' => '-',
+                'loc' => '-',
+                'postal' => '-',
+                'timezone' => '-',
+            ]);
         }
     }
 
@@ -346,6 +416,15 @@ use Illuminate\Support\Facades\Http;
 
             $api_endpoin  = env('WATI_END_POINT');
             $access_token = env('WATI_TOKEN');
+            if (empty($api_endpoin) || empty($access_token)) {
+                Log::error('WATI env missing', ['WATI_END_POINT' => (bool) $api_endpoin, 'WATI_TOKEN' => (bool) $access_token]);
+                return json_encode([
+                    'success' => false,
+                    'stage' => 'wati_send',
+                    'retryable' => true,
+                    'message' => 'WhatsApp service is temporarily unavailable. Please try again after some time.',
+                ]);
+            }
 
             $curl = curl_init();
             curl_setopt_array($curl, array(
@@ -353,7 +432,8 @@ use Illuminate\Support\Facades\Http;
             CURLOPT_RETURNTRANSFER => true,
             CURLOPT_ENCODING => '',
             CURLOPT_MAXREDIRS => 10,
-            CURLOPT_TIMEOUT => 0,
+            CURLOPT_CONNECTTIMEOUT => 10,
+            CURLOPT_TIMEOUT => 30,
             CURLOPT_FOLLOWLOCATION => true,
             CURLOPT_HTTP_VERSION => CURL_HTTP_VERSION_1_1,
             CURLOPT_CUSTOMREQUEST => 'POST',
@@ -370,7 +450,41 @@ use Illuminate\Support\Facades\Http;
             ),
             ));
             $response = curl_exec($curl);
+            $errno = curl_errno($curl);
+            $error = curl_error($curl);
+            $httpCode = curl_getinfo($curl, CURLINFO_HTTP_CODE);
             curl_close($curl); 
+            
+            if ($response === false || $errno) {
+                Log::error('WATI transport error', [
+                    'phone' => $phoneNumber,
+                    'errno' => $errno,
+                    'error' => $error,
+                ]);
+                return json_encode([
+                    'success' => false,
+                    'stage' => 'wati_send',
+                    'retryable' => true,
+                    'message' => $errno === 28
+                        ? 'WhatsApp service is taking longer than usual. Please try again after some time.'
+                        : 'Unable to connect to WhatsApp service. Please try again after some time.',
+                ]);
+            }
+
+            if ($httpCode < 200 || $httpCode >= 300) {
+                Log::warning('WATI HTTP error', [
+                    'phone' => $phoneNumber,
+                    'httpCode' => $httpCode,
+                    'response' => $response,
+                ]);
+                return json_encode([
+                    'success' => false,
+                    'stage' => 'wati_send',
+                    'retryable' => true,
+                    'status_code' => $httpCode,
+                    'message' => 'WhatsApp service is temporarily unavailable. Please try again after some time.',
+                ]);
+            }
 
             return $response;
         }

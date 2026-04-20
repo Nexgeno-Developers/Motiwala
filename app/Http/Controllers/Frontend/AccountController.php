@@ -1597,15 +1597,15 @@ class AccountController extends Controller
             ]);
 
             
-            $email = strtolower($request->input('email'));
+            // $email = strtolower($request->input('email'));
 
-            if (!$users_email) {
-                $sms = (new SmsController)->smsgatewayhub_registration_successful($phone);
+            // if (!$users_email) {
+            //     $sms = (new SmsController)->smsgatewayhub_registration_successful($phone);
 
-                $email_templet1 = (new SmsController)->email_registration_successful($phone, $email);
+            //     $email_templet1 = (new SmsController)->email_registration_successful($phone, $email);
 
-                $wati_registration_success = (new SmsController)->wati_registration_success($phone);
-            }
+            //     $wati_registration_success = (new SmsController)->wati_registration_success($phone);
+            // }
 
 
             Session::put('step', 7);
@@ -2264,6 +2264,14 @@ class AccountController extends Controller
         } catch (\Throwable $e) {
             PaymentLog::exception('payu.registration.callback.wati_failed', $e, ['txnid' => $txnid]);
         }
+
+
+        $sms = (new SmsController)->smsgatewayhub_registration_successful($phone_email->phone);
+
+        $email_templet1 = (new SmsController)->email_registration_successful($phone_email->phone, $phone_email->email);
+
+        $wati_registration_success = (new SmsController)->wati_registration_success($phone_email->phone);
+
 
         PaymentLog::info('payu.registration.callback.completed', ['txnid' => $txnid]);
 
