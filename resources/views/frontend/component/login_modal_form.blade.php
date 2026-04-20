@@ -7,13 +7,13 @@
         </div>
         <div class="modal-body">
  
-          <form id="loginForm">
+          <form id="loginForm" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false">
             @csrf
             <div class="form-group mt-4">
-              <input type="text" class="form-control" name="phone" placeholder="User ID*" />
+              <input type="tel" class="form-control" name="phone" placeholder="User ID (Registered Mobile No.)*" inputmode="numeric" pattern="[0-9]*" maxlength="10" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" />
             </div>
             <div class="form-group mt-5">
-              <input type="password" class="form-control" name="password" placeholder="Password*" />
+              <input type="password" class="form-control" name="password" placeholder="Password*" autocomplete="new-password" autocapitalize="none" autocorrect="off" spellcheck="false" />
               <a class="forget_buttons" onclick="open_reset_password_form();">Forgot Password</a>
             </div>
             <div class="form-group">
@@ -74,7 +74,7 @@
                               
                           }, 1000);
                       } else if (response.status === 'incomplete') {
-                        toastr.success(response.message, 'error');
+                        toastr.warning(response.message, 'Incomplete');
                           setTimeout(function() {
                               window.location.href = enrollment_page;
                           }, 1000);
@@ -83,7 +83,8 @@
                       }
                   },
                   error: function(xhr, status, error) {
-                      toastr.error('Something went wrong please try again', 'Error');
+                      const message = xhr?.responseJSON?.message || 'Something went wrong. Please try again.';
+                      toastr.error(message, 'Error');
                   }
               });
           });

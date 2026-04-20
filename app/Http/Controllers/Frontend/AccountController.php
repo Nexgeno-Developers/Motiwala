@@ -60,7 +60,7 @@ class AccountController extends Controller
 
         $authenticated = Auth::guard('web')->attempt($request->only(['phone', 'password']));
         if ($authenticated) {
-            session()->forget(['step', 'otp_timestamp', 'phone', 'temp_user_id', 'otp', 'aadhar_no', 'payment']);
+            // session()->forget(['step', 'otp_timestamp', 'phone', 'temp_user_id', 'otp', 'aadhar_no', 'payment']);
 
 
             // $user = DB::table('users')->where('phone', $request->input('phone'))->first();
@@ -73,26 +73,27 @@ class AccountController extends Controller
 
             if ($user) {
                 if (is_null($user->status)) {
-                    Session::flush();
+                    // Session::flush();
 
-                    if($user->step == 8){
+                    // if($user->step == 8){
                         
-                        $step = !is_null($user->esign) ? 12 : 8;
+                    //     $step = !is_null($user->esign) ? 12 : 8;
 
-                    } else {
-                        $step = $user->step + 1;
-                    }
+                    // } else {
+                    //     $step = $user->step + 1;
+                    // }
             
-                    Session::put('temp_user_id', $user->id);
-                    Session::put('step', $step);
+                    // Session::put('temp_user_id', $user->id);
+                    // Session::put('step', $step);
             
                     return response()->json([
                         'status' => 'incomplete',
-                        'message' => 'Please Fill ALL Forms'
+                        'message' => 'Oops! It looks like some Forms are incomplete. Please complete and try again.'
                     ], 200);
                 }
             }
     
+            Session::flush();
             Session::put('user_id', auth()->user()->id);
 
             return response()->json([

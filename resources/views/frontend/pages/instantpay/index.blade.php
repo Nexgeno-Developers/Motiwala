@@ -34,18 +34,18 @@
 				</div>
 
 				<div class="col-md-12">
-					<form action="" method="post" class="instant_pay" id="loginForm_instant_pay">
+					<form action="" method="post" class="instant_pay" id="loginForm_instant_pay" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false">
 						<div class="form-group mt-md-4 mt-3 adhar_field">
                                 {{-- <label class="pb-2 pb-md-3">Account Number* </label> --}}
 								<label class="pb-2 pb-md-3">User ID* </label>
-                                <input type="tel" class="form-control" name="phone" placeholder="Please Enter Your User ID" required/>
+                                <input type="tel" class="form-control" name="phone" placeholder="Please Enter Your User ID" required inputmode="numeric" pattern="[0-9]*" maxlength="10" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"/>
                             </div>
 
 
                             <div class="form-group mt-md-5 mt-3 adhar_field">
                                 {{-- <label class="pb-2 pb-md-3">Mobile Number* </label> --}}
 								<label class="pb-2 pb-md-3">Password* </label>
-                                <input type="password" class="form-control" name="password" placeholder="Please Enter Your Password" required/>
+                                <input type="password" class="form-control" name="password" placeholder="Please Enter Your Password" required autocomplete="new-password" autocapitalize="none" autocorrect="off" spellcheck="false"/>
                             </div>
 
                             <div class="form-group text-md-start text-center">
@@ -99,7 +99,7 @@
 							
 						}, 1000);
 					} else if (response.status === 'incomplete') {
-					  toastr.success(response.message, 'error');
+					  toastr.warning(response.message, 'Incomplete');
 						setTimeout(function() {
 							window.location.href = enrollment_page;
 						}, 1000);
@@ -108,7 +108,8 @@
 					}
 				},
 				error: function(xhr, status, error) {
-					toastr.error('Something went wrong please try again', 'Error');
+					const message = xhr?.responseJSON?.message || 'Something went wrong. Please try again.';
+					toastr.error(message, 'Error');
 				}
 			});
 		});
