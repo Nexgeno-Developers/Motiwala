@@ -598,7 +598,7 @@
 
             <div class="col-md-8" id="nomine_address">
                 <div class="form-group mt-md-5 mt-3 adhar_field">
-                    <label class="pb-3">Address *</label>
+                    <label class="pb-3">Address </label>
                     <textarea class="form-control height15" row="2" name="nominee_address" style="height: 103px;">{{ $user_detail->nominee_address }}</textarea>
                 </div>
             </div>
