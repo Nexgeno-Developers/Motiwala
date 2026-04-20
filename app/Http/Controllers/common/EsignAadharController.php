@@ -190,7 +190,11 @@ class EsignAadharController extends Controller
 
         Log::info('Uploading PDF');
 
-        $this->generate_pdf($client_id);
+        $pdfOk = $this->generate_pdf($client_id);
+        if ($pdfOk !== "true") {
+            Log::error('PDF generation failed', ['client_id' => $client_id, 'result' => $pdfOk]);
+            return 'ESIGN_PDF_GENERATION_FAILED';
+        }
 
         $upload_pdf = $this->upload_pdf(
             $fields->{'x-amz-signature'},
@@ -205,7 +209,7 @@ class EsignAadharController extends Controller
 
         if($upload_pdf === false){
             Log::error('PDF Upload Failed');
-            return 'error uploading pdf';
+            return 'ESIGN_UPLOAD_FAILED';
         }
 
         Log::info('ESIGN COMPLETED SUCCESSFULLY');
@@ -260,57 +264,54 @@ class EsignAadharController extends Controller
 
     function generate_pdf($client_id){
 
-        $userId = Session::get('temp_user_id') ?? auth()->user()->id;
+        try {
+            $userId = Session::get('temp_user_id') ?? auth()->user()->id;
+            if (empty($userId)) {
+                return "false";
+            }
 
-        $user = DB::table('users')->where('id', $userId)
-        ->get(['id','plan_id','installment_amount','first_name','last_name', 'fullname', 'email','phone'])->first();
+            $user = DB::table('users')->where('id', $userId)
+                ->get(['id','plan_id','installment_amount','first_name','last_name', 'fullname', 'email','phone'])->first();
+            if (!$user) {
+                return "false";
+            }
 
-        $user_detail = DB::table('userdetails')
-        ->where('user_id', $userId)
-        ->get(['pan_number','flat_no','street','locality','state','city','pincode','address','nominee_name','nominee_phone','nominee_address','nominee_relation','aadhar_number'])
-        ->first();
+            $user_detail = DB::table('userdetails')
+                ->where('user_id', $userId)
+                ->get(['pan_number','flat_no','street','locality','state','city','pincode','address','nominee_name','nominee_phone','nominee_address','nominee_relation','aadhar_number'])
+                ->first();
 
-        $plan = DB::table('plans')->where('id', $user->plan_id)->get(['name','installment_period'])->first();
+            $plan = DB::table('plans')->where('id', $user->plan_id)->get(['name','installment_period'])->first();
 
-        // Get user details
-        $data = [
-            'user' => $user,
-            'plan' => $plan,
-            'user_detail' => $user_detail
-        ];
+            $data = [
+                'user' => $user,
+                'plan' => $plan,
+                'user_detail' => $user_detail
+            ];
 
-        // Render the HTML view with user details
-        if($user->plan_id == 2){
-            $html = View::make('frontend.component.template_plan2', compact('data'))->render();
-        } else {
-            $html = View::make('frontend.component.template', compact('data'))->render();
+            if($user->plan_id == 2){
+                $html = View::make('frontend.component.template_plan2', compact('data'))->render();
+            } else {
+                $html = View::make('frontend.component.template', compact('data'))->render();
+            }
+
+            $dompdf = new Dompdf();
+            $dompdf->loadHtml($html);
+            $dompdf->setPaper('A4', 'portrait');
+            $dompdf->render();
+
+            $filename = 'generated_pdf_' . $client_id . '.pdf';
+            $output = $dompdf->output();
+            $path = Storage::disk('public')->put('generate_pdf/' . $filename, $output);
+
+            return $path === true ? "true" : "false";
+        } catch (\Throwable $e) {
+            Log::error('generate_pdf failed', [
+                'client_id' => $client_id,
+                'error' => $e->getMessage(),
+            ]);
+            return "false";
         }
-        
-        // Create a new DOMPDF instance
-        $dompdf = new Dompdf();
-
-        // Load HTML content
-        $dompdf->loadHtml($html);
-
-        // (Optional) Set paper size and orientation
-        $dompdf->setPaper('A4', 'portrait');
-
-        // Render the HTML as PDF
-        $dompdf->render();
-
-        // Generate a unique filename
-        $filename = 'generated_pdf_' . $client_id . '.pdf';
-
-        $output = $dompdf->output();
-        $path = Storage::disk('public')->put('generate_pdf/' . $filename, $output);
-
-        if($path === true){
-            $res = "true";
-        } else {
-            $res = "false";
-        }
-
-        return $res;
     }
 
 

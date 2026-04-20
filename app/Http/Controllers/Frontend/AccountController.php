@@ -720,6 +720,7 @@ class AccountController extends Controller
 
     public function create_account($param, Request $request)
     {
+        try {
 
         if ($param == "phone-verification") {
 
@@ -839,6 +840,22 @@ class AccountController extends Controller
 
 
         return response()->json(array('response_message' => $rsp_msg));
+        } catch (\Throwable $e) {
+            Log::error('create_account failed', [
+                'param' => $param,
+                'ip' => $request->ip(),
+                'temp_user_id' => Session::get('temp_user_id'),
+                'error' => $e->getMessage(),
+            ]);
+
+            return response()->json([
+                'response_message' => [
+                    'response' => 'error',
+                    'stage' => $param,
+                    'message' => 'Service is temporarily unavailable. Please try again after some time.',
+                ]
+            ], 200);
+        }
     }
 
 
@@ -1818,6 +1835,7 @@ class AccountController extends Controller
 
     public function esign_aadhar_verify_request_otp($request)
     {
+        try {
 
         $validator = Validator::make($request->all(), [
             // 'name' => 'required|min:3',
@@ -1835,10 +1853,24 @@ class AccountController extends Controller
         }
 
         $userId = Session::get('temp_user_id') ?? auth()->user()->id;
+        if (empty($userId)) {
+            return [
+                'response' => 'error',
+                'stage' => 'esign_initialize',
+                'message' => 'Your session has expired. Please start the registration again.',
+            ];
+        }
 
         $user = DB::table('users')->where('id', $userId)
             ->get(['first_name', 'last_name', 'fullname', 'email', 'phone', 'plan_id'])
             ->first();
+        if (!$user) {
+            return [
+                'response' => 'error',
+                'stage' => 'esign_initialize',
+                'message' => 'Unable to continue right now. Please try again after some time.',
+            ];
+        }
 
         // $name =   $user->first_name.' '.$user->last_name;
         $name =   $user->fullname;
@@ -1856,6 +1888,12 @@ class AccountController extends Controller
                 $message = 'eSign service is taking longer than usual. Please try again after some time.';
             } elseif ($code === 'ESIGN_NETWORK_ERROR') {
                 $message = 'Unable to connect to eSign service. Please try again after some time.';
+            } elseif ($code === 'ESIGN_PDF_GENERATION_FAILED') {
+                $message = 'We could not prepare the eSign document right now. Please try again after some time.';
+            } elseif ($code === 'ESIGN_UPLOAD_LINK_FAILED') {
+                $message = 'eSign service is temporarily unavailable. Please try again after some time.';
+            } elseif ($code === 'ESIGN_UPLOAD_FAILED') {
+                $message = 'eSign service is temporarily unavailable. Please try again after some time.';
             } elseif ($code === 'ESIGN_SIGNED_PDF_DOWNLOAD_FAILED') {
                 $message = 'eSign completed, but we could not download the signed document. Please try again after some time.';
             } elseif (in_array($code, ['ESIGN_INVALID_JSON', 'ESIGN_INVALID_RESPONSE', 'ESIGN_INIT_FAILED', 'ESIGN_CLIENT_ID_MISSING', 'ESIGN_TOKEN_MISSING'], true)) {
@@ -1888,6 +1926,19 @@ class AccountController extends Controller
 
 
         return $rsp_msg;
+        } catch (\Throwable $e) {
+            Log::error('esign_aadhar_verify_request_otp failed', [
+                'ip' => $request->ip(),
+                'temp_user_id' => Session::get('temp_user_id'),
+                'error' => $e->getMessage(),
+            ]);
+
+            return [
+                'response' => 'error',
+                'stage' => 'esign_initialize',
+                'message' => 'eSign service is temporarily unavailable. Please try again after some time.',
+            ];
+        }
     }
 
 
