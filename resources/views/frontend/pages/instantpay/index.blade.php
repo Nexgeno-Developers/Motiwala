@@ -99,10 +99,10 @@
 							
 						}, 1000);
 					} else if (response.status === 'incomplete') {
-					  toastr.warning(response.message, 'Incomplete');
+					  toastr.warning(response.message, 'Incomplete', { iconClass: 'toast-error' });
 						setTimeout(function() {
 							window.location.href = enrollment_page;
-						}, 1000);
+						}, 2000);
 					} else {
 						toastr.error(response.message, 'Error');
 					}
