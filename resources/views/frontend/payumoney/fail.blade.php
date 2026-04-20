@@ -10,7 +10,7 @@
     <main class="main">
 
     <section class="mt-10">
-    	<div class="success_page padd70">
+    	<div class="success_page padd70 payment-fail-wrap">
     		<div class="container">
                 @php
                     $status = $data['status'] ?? 'N/A';
@@ -44,9 +44,9 @@
                                     <div class="d-flex justify-content-between align-items-center px-3 py-2">
                                         <div class="fw-semibold">Transaction ID</div>
                                         <div class="d-flex align-items-center gap-2">
-                                            <code class="mb-0" id="transaction_id_value">{{ $transactionId ?: 'N/A' }}</code>
+                                            <code class="mb-0 payment-fail-txn" id="transaction_id_value">{{ $transactionId ?: 'N/A' }}</code>
                                             @if(!empty($transactionId))
-                                                <button type="button" class="btn btn-sm btn-outline-secondary" id="copy_transaction_id_btn">
+                                                <button type="button" class="btn btn-sm btn-outline-secondary" id="copy_transaction_id_btn" aria-label="Copy transaction id">
                                                     Copy
                                                 </button>
                                             @endif
@@ -54,7 +54,7 @@
                                     </div>
                                 </div>
 
-                                <div class="d-flex flex-column flex-sm-row justify-content-center gap-2">
+                                <div class="d-flex flex-column flex-sm-row justify-content-center gap-2 payment-fail-actions">
                                     <a class="btn btn-dark px-4" href="{{ url(route('account.new.enrollment.page')) }}">
                                         Try Again
                                     </a>
@@ -71,6 +71,15 @@
     </section>
 
     </main>
+
+    <style>
+        .payment-fail-txn { word-break: break-all; }
+        @media (max-width: 575.98px) {
+            .payment-fail-wrap.padd70 { padding: 40px 15px; }
+            .payment-fail-actions .btn { width: 100%; }
+            .fail_image { width: 96px; }
+        }
+    </style>
 
 
 @endsection
