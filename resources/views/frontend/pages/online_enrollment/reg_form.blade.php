@@ -1705,19 +1705,27 @@
 
                     <input type="hidden" name="phone" id="phone" value="{{ $user->phone }}">
 
-                    @if(!Session::has('transactions_id'))
-                        <div class="alert alert-warning col-12 col-md-6 mt-3 text-center" role="alert">
-                            Transaction details are being updated. If the amount is debited, it will sync within 10–15 minutes.
-                        </div>
-                    @endif
+                    <div class="col-12 col-md-8 col-lg-6 mt-3">
+                        @if(!Session::has('transactions_id'))
+                            <div class="alert alert-warning text-center mb-3" role="alert">
+                                Transaction details are being updated. If the amount is debited, it will sync within 10–15 minutes.
+                            </div>
+                        @endif
 
-                    <div class="card col-md-6 row d-flex flex-row text-center mt-3">
-                        <h4 class="fw-bold text-center py-3">Transaction ID : {{ $transactions_details?->payment_id ?? '-' }}</h4>
-                        <p class="col-md-12 text-center">{{ $transactions_details?->created_at ? datetimeFormatter($transactions_details->created_at) : '-' }}</p>
-                        <p class="col-md-12 text-center">Account No : {{ $account_no ?? '-' }}</p>            
-                        <p class="col-md-6">Plan Name : {{ $plan_name ?? '-' }}</p>
-                        <p class="col-md-6">Installment Amount : {{ $transactions_details?->payment_amount ?? '-' }}</p>
-                        <p>Your 1st Installment has been Successfully Completed</p>
+                        <div class="card shadow-sm">
+                            <div class="card-body">
+                                <h4 class="fw-bold text-center mb-1">Transaction ID : {{ $transactions_details?->payment_id ?? '-' }}</h4>
+                                <p class="text-center mb-3">{{ $transactions_details?->created_at ? datetimeFormatter($transactions_details->created_at) : '-' }}</p>
+
+                                <div class="row g-2">
+                                    <p class="col-12 mb-0 text-center">Account No : {{ $account_no ?? '-' }}</p>
+                                    <p class="col-12 col-sm-6 mb-0">Plan Name : {{ $plan_name ?? '-' }}</p>
+                                    <p class="col-12 col-sm-6 mb-0">Installment Amount : {{ $transactions_details?->payment_amount ?? '-' }}</p>
+                                </div>
+
+                                <p class="text-center mb-0 mt-3">Your 1st Installment has been Successfully Completed</p>
+                            </div>
+                        </div>
                     </div>
 
 
