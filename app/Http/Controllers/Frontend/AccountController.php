@@ -29,6 +29,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
 use App\Support\PaymentLog;
+use App\Jobs\SendPaymentNotifications;
 
 class AccountController extends Controller
 {
@@ -2355,46 +2356,19 @@ class AccountController extends Controller
             );
         }
 
-        $plan_name = DB::table('plans')->where('id', $phone_email->plan_id)->value('name');
-
         $installment = '1st';
 
-        try {
-            (new SmsController)->smsgatewayhub_installment_payment_successful($phone_email->phone, $installment, $amount);
-        } catch (\Throwable $e) {
-            PaymentLog::exception('payu.registration.callback.sms_failed', $e, ['txnid' => $txnid]);
-        }
-
-        try {
-            (new SmsController)->email_installment_payment_successful($phone_email->email, $installment, $amount, $plan_name ?? '');
-        } catch (\Throwable $e) {
-            PaymentLog::exception('payu.registration.callback.email_failed', $e, ['txnid' => $txnid]);
-        }
-
-        try {
-            (new SmsController)->wati_payment_success($phone_email->phone, $phone_email->fullname, $installment, $plan_name ?? '', $amount);
-        } catch (\Throwable $e) {
-            PaymentLog::exception('payu.registration.callback.wati_failed', $e, ['txnid' => $txnid]);
-        }
-
-
-        try {
-            (new SmsController)->smsgatewayhub_registration_successful($phone_email->phone);
-        } catch (\Throwable $e) {
-            PaymentLog::exception('payu.registration.callback.registration_sms_failed', $e, ['txnid' => $txnid]);
-        }
-
-        try {
-            (new SmsController)->email_registration_successful($phone_email->phone, $phone_email->email);
-        } catch (\Throwable $e) {
-            PaymentLog::exception('payu.registration.callback.registration_email_failed', $e, ['txnid' => $txnid]);
-        }
-
-        try {
-            (new SmsController)->wati_registration_success($phone_email->phone);
-        } catch (\Throwable $e) {
-            PaymentLog::exception('payu.registration.callback.registration_wati_failed', $e, ['txnid' => $txnid]);
-        }
+        // Run notification API calls after response / via queue (non-blocking for user redirect).
+        SendPaymentNotifications::dispatch(
+            mode: 'registration',
+            txnid: (string) $txnid,
+            phone: (string) ($phone_email->phone ?? ''),
+            email: $phone_email->email ?? null,
+            fullname: $phone_email->fullname ?? null,
+            planId: isset($phone_email->plan_id) ? (int) $phone_email->plan_id : null,
+            amount: (float) $amount,
+            installmentLabel: (string) $installment,
+        )->afterResponse();
 
 
         PaymentLog::info('payu.registration.callback.completed', ['txnid' => $txnid]);
@@ -2706,45 +2680,19 @@ class AccountController extends Controller
 
                 // $email_templet1 = (new SmsController)->email_registration_successful($phone, $email);
 
-                $plan_name = DB::table('plans')->where('id', $phone_email->plan_id)->value('name');
-
                 $installment = '1st';
 
-                try {
-                    (new SmsController)->smsgatewayhub_installment_payment_successful($phone_email->phone, $installment, $amount);
-                } catch (\Throwable $e) {
-                    PaymentLog::exception('payu.webhook.success.sms_failed', $e, ['payment_id' => $txnid]);
-                }
-
-                try {
-                    (new SmsController)->email_installment_payment_successful($phone_email->email, $installment, $amount, $plan_name ?? '');
-                } catch (\Throwable $e) {
-                    PaymentLog::exception('payu.webhook.success.email_failed', $e, ['payment_id' => $txnid]);
-                }
-
-                try {
-                    (new SmsController)->wati_payment_success($phone_email->phone, $phone_email->fullname, $installment, $plan_name ?? '', $amount);
-                } catch (\Throwable $e) {
-                    PaymentLog::exception('payu.webhook.success.wati_failed', $e, ['payment_id' => $txnid]);
-                }
-
-                try {
-                    (new SmsController)->smsgatewayhub_registration_successful($phone_email->phone);
-                } catch (\Throwable $e) {
-                    PaymentLog::exception('payu.webhook.success.registration_sms_failed', $e, ['payment_id' => $txnid]);
-                }
-
-                try {
-                    (new SmsController)->email_registration_successful($phone_email->phone, $phone_email->email);
-                } catch (\Throwable $e) {
-                    PaymentLog::exception('payu.webhook.success.registration_email_failed', $e, ['payment_id' => $txnid]);
-                }
-
-                try {
-                    (new SmsController)->wati_registration_success($phone_email->phone);
-                } catch (\Throwable $e) {
-                    PaymentLog::exception('payu.webhook.success.registration_wati_failed', $e, ['payment_id' => $txnid]);
-                }
+                // Run notification API calls after response / via queue (fast webhook response).
+                SendPaymentNotifications::dispatch(
+                    mode: 'registration',
+                    txnid: (string) $txnid,
+                    phone: (string) ($phone_email->phone ?? ''),
+                    email: $phone_email->email ?? null,
+                    fullname: $phone_email->fullname ?? null,
+                    planId: isset($phone_email->plan_id) ? (int) $phone_email->plan_id : null,
+                    amount: (float) $amount,
+                    installmentLabel: (string) $installment,
+                )->afterResponse();
 
                 /*------------ success stuff --------------*/
 
@@ -2885,25 +2833,17 @@ class AccountController extends Controller
                     return 'false';
                 }
 
-                $plan_name = DB::table('plans')->where('id', $phone_email->plan_id)->value('name');
-
-                try {
-                    (new SmsController)->smsgatewayhub_installment_payment_successful($phone_email->phone, $installment, $amount);
-                } catch (\Throwable $e) {
-                    PaymentLog::exception('payu.webhook.success.installment_sms_failed', $e, ['payment_id' => $txnid]);
-                }
-
-                try {
-                    (new SmsController)->email_installment_payment_successful($phone_email->email, $installment, $amount, $plan_name ?? '');
-                } catch (\Throwable $e) {
-                    PaymentLog::exception('payu.webhook.success.installment_email_failed', $e, ['payment_id' => $txnid]);
-                }
-
-                try {
-                    (new SmsController)->wati_payment_success($phone_email->phone, $phone_email->fullname, $installment, $plan_name ?? '', $amount);
-                } catch (\Throwable $e) {
-                    PaymentLog::exception('payu.webhook.success.installment_wati_failed', $e, ['payment_id' => $txnid]);
-                }
+                // Installment-only notifications in background.
+                SendPaymentNotifications::dispatch(
+                    mode: 'installment',
+                    txnid: (string) $txnid,
+                    phone: (string) ($phone_email->phone ?? ''),
+                    email: $phone_email->email ?? null,
+                    fullname: $phone_email->fullname ?? null,
+                    planId: isset($phone_email->plan_id) ? (int) $phone_email->plan_id : null,
+                    amount: (float) $amount,
+                    installmentLabel: (string) $installment,
+                )->afterResponse();
 
                 // delete temp recored
                 DB::table('temp_transactions')->where('payment_id', $txnid)->delete();
