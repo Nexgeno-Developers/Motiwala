@@ -130,14 +130,24 @@ class PayumoneyController extends Controller
         if (empty($input)) {
             PaymentLog::warning('payu.installment.callback.empty_body');
 
-            return redirect(url(''));
+            session()->flash('toastr', [
+                'type' => 'error',
+                'message' => 'We did not receive complete payment details. Please try again after some time.',
+                'title' => 'Error',
+            ]);
+            return redirect()->route('pay-installments');
         }
 
         $txnid = $input['txnid'] ?? null;
         if (! $txnid) {
             PaymentLog::warning('payu.installment.callback.missing_txnid');
 
-            return redirect(url(''));
+            session()->flash('toastr', [
+                'type' => 'error',
+                'message' => 'We did not receive the transaction ID from the payment gateway. Please try again after some time.',
+                'title' => 'Error',
+            ]);
+            return redirect()->route('pay-installments');
         }
 
         $order = DB::table('temp_transactions')->where('payment_id', $txnid)->first();
@@ -155,7 +165,12 @@ class PayumoneyController extends Controller
         if ($order->payment_status === 'paid') {
             PaymentLog::info('payu.installment.callback.idempotent_skip', ['txnid' => $txnid]);
 
-            return redirect(url(''));
+            session()->flash('toastr', [
+                'type' => 'success',
+                'message' => 'Payment already received and processed.',
+                'title' => 'Success',
+            ]);
+            return redirect()->route('pay-installments');
         }
 
         Auth::guard('web')->loginUsingId($order->temp_user_id);
@@ -343,14 +358,24 @@ class PayumoneyController extends Controller
         if (empty($data)) {
             PaymentLog::warning('payu.installment.cancel.empty_body');
 
-            return redirect(url(''));
+            session()->flash('toastr', [
+                'type' => 'error',
+                'message' => 'We did not receive complete payment details. Please try again after some time.',
+                'title' => 'Error',
+            ]);
+            return redirect()->route('pay-installments');
         }
 
         $txnid = $data['txnid'] ?? null;
         if (! $txnid) {
             PaymentLog::warning('payu.installment.cancel.missing_txnid');
 
-            return redirect(url(''));
+            session()->flash('toastr', [
+                'type' => 'error',
+                'message' => 'We did not receive the transaction ID from the payment gateway. Please try again after some time.',
+                'title' => 'Error',
+            ]);
+            return redirect()->route('pay-installments');
         }
 
         $order = DB::table('temp_transactions')->where('payment_id', $txnid)->first();
