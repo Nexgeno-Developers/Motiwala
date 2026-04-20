@@ -543,7 +543,7 @@
 
         <div class="form-group text-center">
             <div class="buttonclass1 mt40">
-                <button id="login_page">Proceed to login <i class="las la-arrow-right"></i></button>
+                <button id="login_page">View Installments <i class="las la-arrow-right"></i></button>
             </div>
         </div>
 
