@@ -68,6 +68,7 @@ Route::get('/search', [IndexController::class, 'search'])->name('search');
 Route::get('/account/onlineenrollment', [AccountController::class, 'online_enrollment'])->name('account.new.enrollment.page');
 
 Route::any('/create-account/{param}', [AccountController::class, 'create_account'])->name('account.create');
+Route::post('/account/onlineenrollment/reset', [AccountController::class, 'reset_online_enrollment'])->name('online-enrollment.reset');
 Route::post('/auto-login-redirect', [AccountController::class, 'auto_login_redirect'])->name('account.auto.login.redirect');
 
 //----------------------------- Payment PayU ----------------------------------------------------//

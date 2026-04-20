@@ -179,6 +179,34 @@
 
         }
 
+        function reset_enrollment(){
+            if(!confirm('This will reset your registration and delete the incomplete account data. Do you want to continue?')){
+                return;
+            }
+
+            $.ajax({
+                url: '{{ route("online-enrollment.reset") }}',
+                type: 'POST',
+                dataType: 'json',
+                data: {
+                    _token: '{{ csrf_token() }}'
+                },
+                success: function (response) {
+                    if (response.status === 'success') {
+                        toastr.success(response.message, 'Success');
+                        setTimeout(function () {
+                            window.location.href = response.url || '{{ route("account.new.enrollment.page") }}';
+                        }, 1000);
+                    } else {
+                        toastr.error(response.message || 'Unable to reset. Please try again.', 'Error');
+                    }
+                },
+                error: function () {
+                    toastr.error('Unable to reset right now. Please try again.', 'Error');
+                }
+            });
+        }
+
         /*------------------- form submit ajax --------------------*/
 
         function ajax_form_submit(event, form){

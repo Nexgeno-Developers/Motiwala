@@ -92,6 +92,7 @@
 
                             <div class="buttonclass me-4 mb-3">
                                 <a class="" onclick="back_to_privious();"><i class="las la-arrow-left"></i> Back</a>
+                                <a class="ms-3 text-danger" onclick="reset_enrollment();"><i class="las la-redo-alt"></i> Reset</a>
                             </div>
 
                             <div class="buttonclass1 mt40">
@@ -155,6 +156,7 @@
                 <div class="form-group col-md-8 text-end">
                     <div class="buttonclass me-4">
                         <a class="" onclick="back_to_privious();"><i class="las la-arrow-left"></i> Back</a>
+                        <a class="ms-3 text-danger" onclick="reset_enrollment();"><i class="las la-redo-alt"></i> Reset</a>
                     </div>
                     <div class="buttonclass1 mt40">
                         <button type="submit">Verify <i class="las la-arrow-right"></i></button>
@@ -202,6 +204,7 @@
                     <div class="form-group col-md-12 text-end d-flex flex-row mt-4">
                         <div id="ReSubmit" class="buttonclass me-4 d-none">
                             <a class="" onclick="back_to_privious();"><i class="las la-arrow-left"></i> Back</a>
+                            <a class="ms-3 text-danger" onclick="reset_enrollment();"><i class="las la-redo-alt"></i> Reset</a>
                         </div>
                         <div class="buttonclass1">
                             <button type="submit">Submit <i class="las la-arrow-right"></i></button>
@@ -624,6 +627,7 @@
                 <div class="form-group text-end pe-md-5">
                     <div class="buttonclass me-4">
                         <a class="" onclick="back_to_privious();"><i class="las la-arrow-left"></i> Back</a>
+                        <a class="ms-3 text-danger" onclick="reset_enrollment();"><i class="las la-redo-alt"></i> Reset</a>
                     </div>
                     <div class="buttonclass1 mt40">
                         <button type="submit">Submit <i class="las la-arrow-right"></i></button>
@@ -790,6 +794,7 @@
 
                     <div class="buttonclass me-4">
                         <a class="text-decoration-none text-white" onclick="back_to_privious();"><i class="las la-arrow-left"></i>Back</a>
+                        <a class="text-decoration-none ms-3" style="color:#dc3545;" onclick="reset_enrollment();"><i class="las la-redo-alt"></i> Reset</a>
                     </div>
 
                     <div class="buttonclass1 mt40">
@@ -1032,6 +1037,7 @@
                 
                 <div class="buttonclass me-4">
                     <a class="" onclick="back_to_privious();"><i class="las la-arrow-left"></i> Back</a>
+                    <a class="ms-3 text-danger" onclick="reset_enrollment();"><i class="las la-redo-alt"></i> Reset</a>
                 </div>
                 <div class="buttonclass1 mt40">
                     <button type="submit">Proceed <i class="las la-arrow-right"></i></button>
@@ -1224,6 +1230,7 @@
             <div class="form-group">
                 <div class="buttonclass me-4">
                     <a class="" onclick="back_to_privious();"><i class="las la-arrow-left"></i> Back</a>
+                    <a class="ms-3 text-danger" onclick="reset_enrollment();"><i class="las la-redo-alt"></i> Reset</a>
                 </div>
                 <div class="buttonclass1 mt40">
                     <button type="submit">Proceed <i class="las la-arrow-right"></i></button>
@@ -1291,6 +1298,7 @@
 
                         <div class="buttonclass me-4">
                             <a class="" onclick="back_to_privious();"><i class="las la-arrow-left"></i> Back</a>
+                            <a class="ms-3 text-danger" onclick="reset_enrollment();"><i class="las la-redo-alt"></i> Reset</a>
                         </div>
 
                         <div class="buttonclass1 mt40">
@@ -1341,6 +1349,7 @@
                     <div class="form-group text-end">
                     <div class="buttonclass me-4">
                         <a class="" onclick="back_to_privious();"><i class="las la-arrow-left"></i> Back</a>
+                        <a class="ms-3 text-danger" onclick="reset_enrollment();"><i class="las la-redo-alt"></i> Reset</a>
                     </div>
                     <div class="buttonclass1 mt40">
                         <button type="submit">Submit <i class="las la-arrow-right"></i></button>
@@ -1527,6 +1536,7 @@
             <div class="form-group">
                 <div class="buttonclass me-4">
                     <a class="" onclick="back_to_privious();"><i class="las la-arrow-left"></i> Back</a>
+                    <a class="ms-3 text-danger" onclick="reset_enrollment();"><i class="las la-redo-alt"></i> Reset</a>
                 </div>
                 <div class="buttonclass1 mt30">
                     <button type="submit">Proceed Payment <i class="las la-arrow-right"></i></button>

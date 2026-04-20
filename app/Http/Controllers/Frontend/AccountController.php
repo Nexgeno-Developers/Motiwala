@@ -622,6 +622,93 @@ class AccountController extends Controller
         return view('frontend.pages.online_enrollment.index');
     }
 
+    public function reset_online_enrollment(Request $request)
+    {
+        try {
+            $tempUserId = (int) Session::get('temp_user_id');
+
+            $resetSession = function () use ($request) {
+                Auth::guard('web')->logout();
+                $request->session()->invalidate();
+                $request->session()->regenerateToken();
+            };
+
+            if ($tempUserId <= 0) {
+                $resetSession();
+
+                return response()->json([
+                    'status' => 'success',
+                    'message' => 'Registration has been reset.',
+                    'url' => route('account.new.enrollment.page'),
+                ], 200);
+            }
+
+            $user = DB::table('users')->where('id', $tempUserId)->first(['id', 'status']);
+            if (!$user) {
+                $resetSession();
+
+                return response()->json([
+                    'status' => 'success',
+                    'message' => 'Registration has been reset.',
+                    'url' => route('account.new.enrollment.page'),
+                ], 200);
+            }
+
+            $hasPlans = DB::table('redemptions')->where('user_id', $tempUserId)->exists();
+            if ($hasPlans) {
+                $resetSession();
+
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'This account already has plan data. Please contact support if you want to reset it.',
+                    'url' => route('account.new.enrollment.page'),
+                ], 200);
+            }
+
+            if (!is_null($user->status)) {
+                $resetSession();
+
+                return response()->json([
+                    'status' => 'success',
+                    'message' => 'Registration session cleared.',
+                    'url' => route('account.new.enrollment.page'),
+                ], 200);
+            }
+
+            DB::transaction(function () use ($tempUserId) {
+                $redemptionIds = DB::table('redemptions')->where('user_id', $tempUserId)->pluck('id');
+                if ($redemptionIds->isNotEmpty()) {
+                    DB::table('redemption_items')->whereIn('redemption_id', $redemptionIds->all())->delete();
+                    DB::table('redemptions')->whereIn('id', $redemptionIds->all())->delete();
+                }
+
+                DB::table('transactions')->where('user_id', $tempUserId)->delete();
+                DB::table('temp_transactions')->where('temp_user_id', $tempUserId)->delete();
+                DB::table('userdetails')->where('user_id', $tempUserId)->delete();
+                DB::table('users')->where('id', $tempUserId)->delete();
+            });
+
+            $resetSession();
+
+            return response()->json([
+                'status' => 'success',
+                'message' => 'Registration has been reset. Please start again.',
+                'url' => route('account.new.enrollment.page'),
+            ], 200);
+        } catch (\Throwable $e) {
+            Log::error('reset_online_enrollment failed', [
+                'ip' => $request->ip(),
+                'temp_user_id' => Session::get('temp_user_id'),
+                'error' => $e->getMessage(),
+            ]);
+
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Unable to reset right now. Please try again.',
+            ], 200);
+        }
+    }
+
     public function create_account($param, Request $request)
     {
 
