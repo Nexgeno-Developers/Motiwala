@@ -122,7 +122,8 @@ class AccountController extends Controller
                 }
             }
     
-            Session::flush();
+            Session::forget(['step', 'otp_timestamp', 'phone', 'temp_user_id', 'otp', 'aadhar_no', 'payment']);
+            $request->session()->regenerate();
             Session::put('user_id', auth()->user()->id);
 
             return response()->json([
