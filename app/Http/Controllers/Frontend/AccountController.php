@@ -117,7 +117,7 @@ class AccountController extends Controller
             
                     return response()->json([
                         'status' => 'incomplete',
-                        'message' => 'Oops! It looks like some Forms are incomplete. Please complete and try again.'
+                        'message' => 'Unable to log in. Please complete the registration process first.'
                     ], 200);
                 }
             }

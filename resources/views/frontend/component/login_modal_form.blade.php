@@ -77,7 +77,7 @@
                         toastr.warning(response.message, 'Incomplete', { iconClass: 'toast-error' });
                           setTimeout(function() {
                               window.location.href = enrollment_page;
-                          }, 2000);
+                          }, 3000);
                       } else {
                           toastr.error(response.message, 'Error');
                       }
