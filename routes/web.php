@@ -43,6 +43,13 @@ Route::get('/refund-policy', [IndexController::class, 'refund_policy'])->name('r
 
 Route::get('/termsofuse', [IndexController::class, 'terms_of_use'])->name('terms_use');
 
+// CSRF token refresh (used by AJAX when a session expires / token mismatches)
+Route::get('/csrf/refresh', function () {
+    return response()
+        ->json(['token' => csrf_token()])
+        ->header('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
+})->name('csrf.refresh');
+
 Route::get('/feedback', [IndexController::class, 'feedback'])->name('feedback');
 
 Route::get('/about-us', [IndexController::class, 'about_us'])->name('about_us');

@@ -196,6 +196,118 @@
             return 'Something went wrong. Please try again after some time.';
         }
 
+        function getCsrfToken() {
+            return $('meta[name="csrf-token"]').attr('content') || '{{ csrf_token() }}';
+        }
+
+        function applyCsrfToken(token) {
+            if (!token) return;
+            $('meta[name="csrf-token"]').attr('content', token);
+            $('input[name="_token"]').val(token);
+            $.ajaxSetup({
+                headers: {
+                    'X-CSRF-TOKEN': token
+                }
+            });
+        }
+
+        let __csrfRefreshPromise = null;
+        function refreshCsrfToken() {
+            if (__csrfRefreshPromise) return __csrfRefreshPromise;
+
+            __csrfRefreshPromise = $.ajax({
+                url: '{{ route("csrf.refresh") }}',
+                type: 'GET',
+                dataType: 'json',
+                cache: false,
+                timeout: 15000
+            }).done(function (resp) {
+                if (resp && resp.token) applyCsrfToken(resp.token);
+            }).always(function () {
+                __csrfRefreshPromise = null;
+            });
+
+            return __csrfRefreshPromise;
+        }
+
+        // Centralized CSRF-safe AJAX:
+        // - always uses latest meta CSRF token
+        // - on 419 (TokenMismatch / session expired), refresh token and retry once
+        function csrfAjax(options) {
+            let willRetryCurrent = false;
+            let hasRetried = false;
+            const userError = options.error;
+            const userComplete = options.complete;
+
+            function isSameOrigin(url) {
+                try {
+                    const u = new URL(url, window.location.href);
+                    return u.origin === window.location.origin;
+                } catch (e) {
+                    return true;
+                }
+            }
+
+            function request() {
+                const token = getCsrfToken();
+                const headers = Object.assign({}, options.headers || {});
+                let data = options.data;
+                if (token && isSameOrigin(options.url || '')) {
+                    if (!headers['X-CSRF-TOKEN'] && !headers['x-csrf-token']) {
+                        headers['X-CSRF-TOKEN'] = token;
+                    }
+
+                    // Keep request body token in sync (Laravel prefers `_token` from body over header).
+                    if (typeof data === 'string') {
+                        if (data.indexOf('_token=') !== -1) {
+                            data = data.replace(/(^|&)_token=[^&]*/g, `$1_token=${encodeURIComponent(token)}`);
+                        } else {
+                            data = data + (data.length ? '&' : '') + `_token=${encodeURIComponent(token)}`;
+                        }
+                    } else if (data && typeof data === 'object') {
+                        if (typeof FormData !== 'undefined' && data instanceof FormData) {
+                            try { data.set('_token', token); } catch (e) {}
+                        } else {
+                            data = Object.assign({}, data, { _token: token });
+                        }
+                    }
+                }
+
+                return $.ajax(Object.assign({}, options, {
+                    headers,
+                    data,
+                    error: function (xhr, status, error) {
+                        if (!hasRetried && xhr && xhr.status === 419 && isSameOrigin(options.url || '')) {
+                            willRetryCurrent = true;
+                            hasRetried = true;
+
+                            toastr.info('Session expired. Refreshing security token…', 'Please wait');
+
+                            refreshCsrfToken().done(function () {
+                                willRetryCurrent = false;
+                                request();
+                            }).fail(function () {
+                                willRetryCurrent = false;
+                                toastr.error('Your session expired. Please refresh the page and try again.', 'Error');
+                                if (typeof userError === 'function') userError(xhr, status, error);
+                                if (typeof userComplete === 'function') userComplete(xhr, status);
+                            });
+                            return;
+                        }
+
+                        if (typeof userError === 'function') userError(xhr, status, error);
+                    },
+                    complete: function (xhr, status) {
+                        // Skip the first attempt's complete when we are going to retry (keep loaders intact).
+                        if (willRetryCurrent) return;
+                        if (typeof userComplete === 'function') userComplete(xhr, status);
+                    }
+                }));
+            }
+
+            return request();
+        }
+
         function formatCountdownMMSS(totalSeconds) {
             const minutes = Math.floor(totalSeconds / 60);
             const seconds = totalSeconds % 60;
@@ -269,13 +381,9 @@
                 $resendBtn.data('original-html', originalBtnHtml);
                 $resendBtn.html('Sending OTP... <i class="las la-spinner la-spin"></i>');
 
-                var csrfToken = '{{ csrf_token() }}';
-                $.ajax({
+                csrfAjax({
                     url: "{{ route('account.create', ['param' =>'resend-otp']) }}",
                     type: "POST",
-                    headers: {
-                        'X-CSRF-TOKEN': csrfToken
-                    },
                     timeout: 45000,
                     success: function(response) {
                         toastr.success(normalizeMessage(response?.response_message?.message), 'Success');
@@ -313,12 +421,12 @@
                 return;
             }
 
-            $.ajax({
+            csrfAjax({
                 url: '{{ route("online-enrollment.reset") }}',
                 type: 'POST',
                 dataType: 'json',
                 data: {
-                    _token: '{{ csrf_token() }}'
+                    _token: getCsrfToken()
                 },
                 timeout: 45000,
                 success: function (response) {
@@ -377,6 +485,7 @@
 
         // Fix stuck loaders when navigating back/forward (bfcache)
         window.addEventListener('pageshow', function(){
+            applyCsrfToken(getCsrfToken());
             resetAllSubmitButtons();
             initOtpResendCooldown();
         });
@@ -387,7 +496,7 @@
                 event.preventDefault();
                 setSubmitLoading(form, true, 'Please wait... <i class="las la-spinner la-spin"></i>');
                 
-                $.ajax({
+                csrfAjax({
                     url: $(form).attr('action'),
                     type: "POST",
                     data: $(form).serialize(),
@@ -485,7 +594,7 @@
 
                 setSubmitLoading(form, true, 'Please wait... <i class="las la-spinner la-spin"></i>');
                 
-                $.ajax({
+                csrfAjax({
                     url: $(form).attr('action'),
                     type: "POST",
                     data: $(form).serialize(),
@@ -540,6 +649,7 @@
 
     /*--------------------- Resend-otp (Step 2) ------------------*/    
         $(document).ready(function(){
+            applyCsrfToken(getCsrfToken());
             initOtpResendCooldown();
         });
     /*--------------------- Resend-otp (Step 2) ------------------*/  
@@ -627,14 +737,9 @@
             $('#resendAadharOTPButton').click(function(e){
                 e.preventDefault();
 
-                var csrfToken = '{{ csrf_token() }}';
-
-                $.ajax({
+                csrfAjax({
                     url: "{{ route('account.create', ['param' =>'resend-aadhar-otp']) }}",
                     type: "Post",
-                    headers: {
-                        'X-CSRF-TOKEN': csrfToken
-                    },
                     timeout: 45000,
                     success: function(response) {
                         toastr.success(normalizeMessage(response?.response_message?.message), 'Success');
@@ -679,7 +784,7 @@
              let shouldResetLoader = true;
              setSubmitLoading(form, true, 'Please wait... <i class="las la-spinner la-spin"></i>');
              
-             $.ajax({
+             csrfAjax({
                  url: $(form).attr('action'),
                  type: "POST",
                  data: $(form).serialize(),
@@ -750,7 +855,7 @@
                  let shouldResetLoader = true;
                  setSubmitLoading(form, true, 'Please wait... <i class="las la-spinner la-spin"></i>');
                  
-                 $.ajax({
+                 csrfAjax({
                      url: $(form).attr('action'),
                      type: "POST",
                      data: $(form).serialize(),
@@ -961,14 +1066,14 @@
             button.data('original-html', originalHtml);
             button.html('<i class="las la-spinner la-spin"></i> Logging in...').prop('disabled', true);
             
-            $.ajax({
-                url: '{{ route("account.auto.login.redirect") }}',
-                type: 'POST',
-                data: {
-                    _token: '{{ csrf_token() }}',
-                    user_id: userId
-                },
-                success: function(response) {
+             csrfAjax({
+                 url: '{{ route("account.auto.login.redirect") }}',
+                 type: 'POST',
+                 data: {
+                     _token: getCsrfToken(),
+                     user_id: userId
+                 },
+                 success: function(response) {
                     if(response.status == 'success') {
                         toastr.success(response.message, 'Success');
                         setTimeout(function() {

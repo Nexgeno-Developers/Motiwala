@@ -138,11 +138,17 @@
 
                         <div class="table-responsive">
                             @php
-                                $total_installment_amount = collect($redemption_items ?? [])->sum(function ($row) {
+                                $paid_statuses = ['paid', 'request_approval'];
+
+                                $paid_installment_total = collect($redemption_items ?? [])->filter(function ($row) use ($paid_statuses) {
+                                    return in_array(($row->status ?? null), $paid_statuses, true);
+                                })->sum(function ($row) {
                                     return (float) ($row->installment_amount ?? 0);
                                 });
 
-                                $total_reserved_gold = collect($redemption_items ?? [])->sum(function ($row) {
+                                $paid_reserved_gold_total = collect($redemption_items ?? [])->filter(function ($row) use ($paid_statuses) {
+                                    return in_array(($row->status ?? null), $paid_statuses, true);
+                                })->sum(function ($row) {
                                     return (float) ($row->receivable_gold ?? 0);
                                 });
                             @endphp
@@ -261,20 +267,24 @@
                                             </tr>
                                         {{-- @endif --}}
                                      @endforeach
-                                 </tbody>
-                                 <tfoot>
-                                     <tr>
-                                         <th colspan="5" class="text-end">Total</th>
-                                         <th>{{ $total_installment_amount }}</th>
+                                  </tbody>
+                                  <tfoot>
+                                     <tr class="table-light fw-semibold">
+                                         <td></td>
+                                         <td></td>
+                                         <td></td>
+                                         <td></td>
+                                         <td class="text-end">Paid Total</td>
+                                         <td class="text-nowrap">{{ number_format($paid_installment_total, 2) }}</td>
                                          @if($info->close_planid == 2)
-                                             <th>{{ gold_prifix($total_reserved_gold) ?? '-' }}</th>
+                                             <td class="text-nowrap">{{ gold_prifix($paid_reserved_gold_total) ?? '-' }}</td>
                                          @endif
-                                         <th></th>
-                                         <th></th>
+                                         <td></td>
+                                         <td></td>
                                      </tr>
-                                 </tfoot>
-                             </table>
-                         </div>
+                                  </tfoot>
+                              </table>
+                          </div>
                      </div>
                  </div>
             </div>
