@@ -142,7 +142,7 @@
                 @csrf
 
                 <div class="row">
-                    <div class="col-md-4">
+                    <div class="col-md-8">
                         <div class="form-group mt-4 adhar_field">
                             <label class="pb-3">Aadhaar *</label>
                             <input type="text" class="form-control" name="aadhar" pattern="[0-9]+" minlength="12"
@@ -168,13 +168,15 @@
                         <a class="" onclick="back_to_privious();"><i class="las la-arrow-left"></i> Back</a>
                     </div>
 
-                    {{-- <div class="d-inline-block me-4">
-                        <a class="text-danger text-decoration-underline" style="cursor:pointer;" onclick="reset_enrollment();"><i class="las la-redo-alt"></i> Reset</a>
-                    </div> --}}
-
                     <div class="buttonclass1 mt40">
                         <button type="submit">Verify <i class="las la-arrow-right"></i></button>
                     </div>
+
+                    <div class="d-inline-block me-4 m-3">
+                        <a class="text-danger text-decoration-underline" style="cursor:pointer;"
+                            onclick="reset_enrollment();"><i class="las la-redo-alt"></i> Reset</a>
+                    </div>
+
                 </div>
 
             </form>
