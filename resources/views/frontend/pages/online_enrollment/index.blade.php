@@ -262,6 +262,9 @@
 
                 // Guard against double click
                 $resendBtn.css('pointer-events', 'none').addClass('opacity-50');
+                const originalBtnHtml = $resendBtn.data('original-html') || $resendBtn.html();
+                $resendBtn.data('original-html', originalBtnHtml);
+                $resendBtn.html('Sending OTP... <i class="las la-spinner la-spin"></i>');
 
                 var csrfToken = '{{ csrf_token() }}';
                 $.ajax({
@@ -281,6 +284,9 @@
                         toastr.error(message, 'Error');
                     },
                     complete: function() {
+                        // Restore label; actual visibility will be controlled by render()/cooldown.
+                        $resendBtn.html(originalBtnHtml);
+
                         // Restart 60s cooldown (even if API failed, avoid rapid retries)
                         availableAt = Date.now() + 60 * 1000;
                         localStorage.setItem(key, String(availableAt));

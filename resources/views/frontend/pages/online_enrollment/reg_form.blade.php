@@ -108,7 +108,7 @@
                                 <span class="text-muted">Resend OTP in</span>
                                 <span id="resendOtpCountdown" class="fw-semibold">01:00</span>
                             </span>
-                            <a class="ms-4 d-sm-inline d-none" id="resendOTPButton" data-phone="{{ Session::get('phone') }}">Resend OTP</a>
+                            <a href="#" role="button" class="ms-4 d-sm-inline d-none" id="resendOTPButton" data-phone="{{ Session::get('phone') }}">Resend OTP</a>
 
 
                         </div>
@@ -224,6 +224,7 @@
                         <div class="buttonclass1">
                             <button type="submit">Submit <i class="las la-arrow-right"></i></button>
                         </div>
+
                         <div id="ReSubmitAadhar" class="ms-4 mt-2 d-none">
                             <a class="d-sm-inline d-block" id="resendAadharOTPButton">Resend OTP</a>
                         </div>
@@ -681,7 +682,7 @@
                         <button type="submit">Submit <i class="las la-arrow-right"></i></button>
                     </div>
 
-                    <div class="d-inline-block me-4">
+                    <div class="d-inline-block me-4 m-3">
                         <a class="text-danger text-decoration-underline" style="cursor:pointer;"
                             onclick="reset_enrollment();"><i class="las la-redo-alt"></i> Reset</a>
                     </div>
@@ -855,7 +856,7 @@
                         <button type="submit">Submit <i class="las la-arrow-right"></i></button>
                     </div>
 
-                    <div class="d-inline-block me-4">
+                    <div class="d-inline-block me-4 m-3">
                         <a class="text-danger text-decoration-underline" style="cursor:pointer;"
                             onclick="reset_enrollment();"><i class="las la-redo-alt"></i> Reset</a>
                     </div>
@@ -1298,7 +1299,7 @@
                     <button type="submit">Proceed <i class="las la-arrow-right"></i></button>
                 </div>
 
-                <div class="d-inline-block me-4">
+                <div class="d-inline-block me-4 m-3">
                     <a class="text-danger text-decoration-underline" style="cursor:pointer;"
                         onclick="reset_enrollment();"><i class="las la-redo-alt"></i> Reset</a>
                 </div>
@@ -1612,7 +1613,7 @@
                     <button type="submit">Proceed Payment <i class="las la-arrow-right"></i></button>
                 </div>
 
-                <div class="d-inline-block me-4">
+                <div class="d-inline-block me-4 m-3">
                     <a class="text-danger text-decoration-underline" style="cursor:pointer;"
                         onclick="reset_enrollment();"><i class="las la-redo-alt"></i> Reset</a>
                 </div>
