@@ -3,14 +3,15 @@
 
     <div id="add-phone">
 
-     <div>
-                        <p>Hello,
-                        
-                        <p>   
-                           We sincerely appreciate your interest in opening a new account with our Motiwala Jewels Golden Treasure Purchase Plan.
-                        </p>
-                        <p>To help us expedite your request, please proceed with the following steps.</p>
-                    </div>
+        <div>
+            <p>Hello,
+
+            <p>
+                We sincerely appreciate your interest in opening a new account with our Motiwala Jewels Golden Treasure
+                Purchase Plan.
+            </p>
+            <p>To help us expedite your request, please proceed with the following steps.</p>
+        </div>
 
 
 
@@ -66,8 +67,8 @@
     <div id="otp">
 
         <div class="row">
-            <form class="col-md-9" id="verify-otp" action="{{ url(route('account.create', ['param' => 'verify-otp'])) }}"
-                method="post">
+            <form class="col-md-9" id="verify-otp"
+                action="{{ url(route('account.create', ['param' => 'verify-otp'])) }}" method="post">
                 @csrf
 
                 <div class="row">
@@ -91,7 +92,8 @@
                         <div class="form-group text-end">
 
                             <div class="buttonclass me-4 mb-3 d-inline-block">
-                                <a class="" onclick="back_to_privious();"><i class="las la-arrow-left"></i> Back</a>
+                                <a class="" onclick="back_to_privious();"><i class="las la-arrow-left"></i>
+                                    Back</a>
                             </div>
 
                             {{-- <div class="d-inline-block mb-3">
@@ -101,6 +103,7 @@
                             <div class="buttonclass1 mt40">
                                 <button type="submit">Submit <i class="las la-arrow-right"></i></button>
                             </div>
+                            
                             <a class="ms-4 d-sm-inline d-block" id="resendOTPButton">Resend OTP</a>
 
 
@@ -138,8 +141,8 @@
                     <div class="col-md-4">
                         <div class="form-group mt-4 adhar_field">
                             <label class="pb-3">Aadhaar *</label>
-                            <input type="text" class="form-control" name="aadhar" pattern="[0-9]+"
-                                minlength="12" maxlength="12" placeholder="Please Enter Aadhar No" required />
+                            <input type="text" class="form-control" name="aadhar" pattern="[0-9]+" minlength="12"
+                                maxlength="12" placeholder="Please Enter Aadhar No" required />
                         </div>
                     </div>
                     {{-- <div class="col-md-4">
@@ -164,7 +167,7 @@
                     {{-- <div class="d-inline-block me-4">
                         <a class="text-danger text-decoration-underline" style="cursor:pointer;" onclick="reset_enrollment();"><i class="las la-redo-alt"></i> Reset</a>
                     </div> --}}
-                    
+
                     <div class="buttonclass1 mt40">
                         <button type="submit">Verify <i class="las la-arrow-right"></i></button>
                     </div>
@@ -190,27 +193,28 @@
                 action="{{ url(route('account.create', ['param' => 'aadhar-otp-verify'])) }}" method="post">
                 @csrf
 
-             
+
                 <div class="row">
-<div class="col-md-6">
- <div class="form-group mt-4 adhar_field">
-                        <label class="pb-2">Verify OTP *</label>
-                        <input type="text" class="form-control" name="otp" pattern="[0-9]+" minlength="6"
-                            maxlength="6" placeholder="Please Enter OTP" required />
+                    <div class="col-md-6">
+                        <div class="form-group mt-4 adhar_field">
+                            <label class="pb-2">Verify OTP *</label>
+                            <input type="text" class="form-control" name="otp" pattern="[0-9]+" minlength="6"
+                                maxlength="6" placeholder="Please Enter OTP" required />
+                        </div>
                     </div>
-</div>
 
-              <div class="col-md-6"></div> 
+                    <div class="col-md-6"></div>
 
-                 <div class="d-flex gap-2 mt-2" id="countdown_div">
-                    <p>Resend OTP After</p>
-                    <div id="countdown"></div>
-                 </div>
-        
+                    <div class="d-flex gap-2 mt-2" id="countdown_div">
+                        <p>Resend OTP After</p>
+                        <div id="countdown"></div>
+                    </div>
+
 
                     <div class="form-group col-md-12 text-end d-flex flex-row mt-4">
                         <div id="ReSubmit" class="buttonclass me-4 d-none">
-                            <a class="" onclick="back_to_privious();"><i class="las la-arrow-left"></i> Back</a>
+                            <a class="" onclick="back_to_privious();"><i class="las la-arrow-left"></i>
+                                Back</a>
                             {{-- <a class="ms-3 text-danger" onclick="reset_enrollment();"><i class="las la-redo-alt"></i> Reset</a> --}}
                         </div>
                         <div class="buttonclass1">
@@ -386,15 +390,14 @@
 
         </div>
 
-        
-            {{-- <div class="buttonclass me-4">
+
+        {{-- <div class="buttonclass me-4">
                 <a class="" onclick="back_to_privious();"><i class="las la-arrow-left"></i> Back</a>
             </div> --}}
 
     </div>
 
     <!--------------------------------------------- ekyc Aadhar verify --------------------------------->
-
 @endif
 
 
@@ -414,29 +417,58 @@
             @php
                 $user = DB::table('users')
                     ->where('id', Session::get('temp_user_id'))
-                    ->get(['salutation', 'first_name', 'last_name','fullname','email', 'phone'])
+                    ->get(['salutation', 'first_name', 'last_name', 'fullname', 'email', 'phone'])
                     ->first();
                 $user_detail = DB::table('userdetails')
                     ->where('user_id', Session::get('temp_user_id'))
-                    ->get(['flat_no', 'street', 'locality', 'state', 'city', 'pincode', 'dob', 'pan_number','nominee_name', 'nominee_phone', 'nominee_dob', 'nominee_address', 'nominee_relation','address'])
+                    ->get([
+                        'flat_no',
+                        'street',
+                        'locality',
+                        'state',
+                        'city',
+                        'pincode',
+                        'dob',
+                        'pan_number',
+                        'nominee_name',
+                        'nominee_phone',
+                        'nominee_dob',
+                        'nominee_address',
+                        'nominee_relation',
+                        'address',
+                    ])
                     ->first();
 
-
-                if(Session::has('address')){
+                if (Session::has('address')) {
                     $address = Session::get('address');
 
-                    $customer_address = $address->house . ' ' . $address->loc . ' ' . $address->landmark . ' ' . $address->street . ' ' . $address->vtc . ' ' . $address->subdist . ' ' . $address->dist . ' ' . $address->state . ' ' . $address->country;
+                    $customer_address =
+                        $address->house .
+                        ' ' .
+                        $address->loc .
+                        ' ' .
+                        $address->landmark .
+                        ' ' .
+                        $address->street .
+                        ' ' .
+                        $address->vtc .
+                        ' ' .
+                        $address->subdist .
+                        ' ' .
+                        $address->dist .
+                        ' ' .
+                        $address->state .
+                        ' ' .
+                        $address->country;
                 } else {
                     $customer_address = '';
                 }
-                
-                if(Session::has('fullname')){
+
+                if (Session::has('fullname')) {
                     $fullname = Session::get('fullname');
                 } else {
                     $fullname = '';
                 }
-
-
 
             @endphp
         @endif
@@ -467,8 +499,9 @@
                 <div class="col-md-4">
                     <div class="form-group mt-md-5 mt-3 adhar_field">
                         <label class="pb-2">Full Name *</label>
-                        <input type="text" class="form-control uppercase" name="fullname" pattern="[A-Za-z]+" minlength="3"
-                            maxlength="50" placeholder="Please Enter Your Full Name" value="{{ $user->fullname ?? $fullname}}" required />
+                        <input type="text" class="form-control uppercase" name="fullname" pattern="[A-Za-z]+"
+                            minlength="3" maxlength="50" placeholder="Please Enter Your Full Name"
+                            value="{{ $user->fullname ?? $fullname }}" required />
                     </div>
                 </div>
 
@@ -492,7 +525,8 @@
                     <div class="form-group mt-md-5 mt-3 adhar_field">
                         <label class="pb-2">Pan Card Number </label>
                         <input type="text" class="form-control text-uppercase" name="pan_number"
-                            placeholder="Please Enter Your Pan Card Number" pattern="[0-9A-Za-z]+" value="{{ $user_detail->pan_number }}" minlength="10" maxlength="10" />
+                            placeholder="Please Enter Your Pan Card Number" pattern="[0-9A-Za-z]+"
+                            value="{{ $user_detail->pan_number }}" minlength="10" maxlength="10" />
                     </div>
                 </div>
 
@@ -559,74 +593,77 @@
                 <div class="col-md-4">
                     <div class="form-group mt-md-5 mt-3 adhar_field">
                         <label class="pb-3">DOB * ( As per Aadhar )</label>
-                        <input type="date" class="form-control" name="dob" value="{{ $user_detail->dob }}" max="{{ date('Y-m-d', strtotime('-18 years')) }}" required />
+                        <input type="date" class="form-control" name="dob" value="{{ $user_detail->dob }}"
+                            max="{{ date('Y-m-d', strtotime('-18 years')) }}" required />
                     </div>
                 </div>
 
 
-            {{------------------------------------ Nomine ----------------------------------}}    
+                {{-- ---------------------------------- Nomine -------------------------------- --}}
 
-            <div class="p-3 ps-4 mb-2 text-white nominee_details mt-5" style="background-color:#e1aa7a;">
-                <h5 class="mb-0"> Nominee Details</h5>
-            </div>
-
-            <div class="col-md-4">
-                <div class="form-group mt-md-5 mt-3 adhar_field">
-                    <label class="pb-2">Name </label>
-                    <input type="text" class="form-control  uppercase" name="nominee_name" pattern="[A-Za-z]+"
-                        minlength="3" placeholder="Please Enter Your Nominee Name"
-                        value="{{ $user_detail->nominee_name }}" />
+                <div class="p-3 ps-4 mb-2 text-white nominee_details mt-5" style="background-color:#e1aa7a;">
+                    <h5 class="mb-0"> Nominee Details</h5>
                 </div>
-            </div>
 
-            <div class="col-md-4">
-                <div class="form-group mt-md-5 mt-3 adhar_field">
-                    <label class="pb-2">Contact Number </label>
-                    <input type="text" class="form-control" name="nominee_phone" pattern="[0-9]+"
-                        minlength="10" maxlength="10" placeholder="Please Enter Your Nominee Contact Number"
-                        value="{{ $user_detail->nominee_phone }}" />
+                <div class="col-md-4">
+                    <div class="form-group mt-md-5 mt-3 adhar_field">
+                        <label class="pb-2">Name </label>
+                        <input type="text" class="form-control  uppercase" name="nominee_name"
+                            pattern="[A-Za-z]+" minlength="3" placeholder="Please Enter Your Nominee Name"
+                            value="{{ $user_detail->nominee_name }}" />
+                    </div>
                 </div>
-            </div>
 
-            <div class="col-md-4">
-                <div class="form-group mt-md-5 mt-3 adhar_field">
-                    <label class="pb-2">Date Of Birth</label>
-                    <input type="date" class="form-control" name="nominee_dob"
-                        value="{{ $user_detail->nominee_dob }}" max="{{ date('Y-m-d') }}" />
+                <div class="col-md-4">
+                    <div class="form-group mt-md-5 mt-3 adhar_field">
+                        <label class="pb-2">Contact Number </label>
+                        <input type="text" class="form-control" name="nominee_phone" pattern="[0-9]+"
+                            minlength="10" maxlength="10" placeholder="Please Enter Your Nominee Contact Number"
+                            value="{{ $user_detail->nominee_phone }}" />
+                    </div>
                 </div>
-            </div>
 
-            <div class="col-md-8" id="nomine_address">
-                <div class="form-group mt-md-5 mt-3 adhar_field">
-                    <label class="pb-3">Address </label>
-                    <textarea class="form-control height15" row="2" name="nominee_address" style="height: 103px;">{{ $user_detail->nominee_address }}</textarea>
+                <div class="col-md-4">
+                    <div class="form-group mt-md-5 mt-3 adhar_field">
+                        <label class="pb-2">Date Of Birth</label>
+                        <input type="date" class="form-control" name="nominee_dob"
+                            value="{{ $user_detail->nominee_dob }}" max="{{ date('Y-m-d') }}" />
+                    </div>
                 </div>
-            </div>
 
-            <div class="col-md-8 d-none" id="residence_address">
-                <div class="form-group mt-md-5 mt-3 adhar_field">
-                    <label class="pb-3">Address </label>
-                    <textarea class="form-control height15" row="3" name="residence_nominee_address" id="residence_nominee_address" style="height: 103px;"></textarea>
+                <div class="col-md-8" id="nomine_address">
+                    <div class="form-group mt-md-5 mt-3 adhar_field">
+                        <label class="pb-3">Address </label>
+                        <textarea class="form-control height15" row="2" name="nominee_address" style="height: 103px;">{{ $user_detail->nominee_address }}</textarea>
+                    </div>
                 </div>
-            </div>
 
-            <div class="col-md-4">
-                <div class="form-group mt-md-5 mt-3 adhar_field">
-                    <label class="pb-2">Relationship with Account Holder</label>
-                    <input type="text" class="form-control" name="nominee_relation" pattern="[A-Za-z]+"
-                        minlength="3" placeholder="Please Enter Your Relationship with Account Holder"
-                        value="{{ $user_detail->nominee_relation }}" />
+                <div class="col-md-8 d-none" id="residence_address">
+                    <div class="form-group mt-md-5 mt-3 adhar_field">
+                        <label class="pb-3">Address </label>
+                        <textarea class="form-control height15" row="3" name="residence_nominee_address"
+                            id="residence_nominee_address" style="height: 103px;"></textarea>
+                    </div>
                 </div>
-            </div>
 
-            <div class="form-group mt-2">
-                <input class="me-2" type="checkbox" name="residence_address_check" id="residence_address_check" value="1" />
-                <label for="residence_address_check">As Per Residence address</label>
-            </div>
+                <div class="col-md-4">
+                    <div class="form-group mt-md-5 mt-3 adhar_field">
+                        <label class="pb-2">Relationship with Account Holder</label>
+                        <input type="text" class="form-control" name="nominee_relation" pattern="[A-Za-z]+"
+                            minlength="3" placeholder="Please Enter Your Relationship with Account Holder"
+                            value="{{ $user_detail->nominee_relation }}" />
+                    </div>
+                </div>
+
+                <div class="form-group mt-2">
+                    <input class="me-2" type="checkbox" name="residence_address_check"
+                        id="residence_address_check" value="1" />
+                    <label for="residence_address_check">As Per Residence address</label>
+                </div>
 
 
 
-            {{------------------------------------ Nomine ----------------------------------}}  
+                {{-- ---------------------------------- Nomine -------------------------------- --}}
 
 
 
@@ -636,13 +673,15 @@
                         <a class="" onclick="back_to_privious();"><i class="las la-arrow-left"></i> Back</a>
                     </div>
 
-                    <div class="d-inline-block me-4">
-                        <a class="text-danger text-decoration-underline" style="cursor:pointer;" onclick="reset_enrollment();"><i class="las la-redo-alt"></i> Reset</a>
-                    </div>
-
                     <div class="buttonclass1 mt40">
                         <button type="submit">Submit <i class="las la-arrow-right"></i></button>
                     </div>
+
+                    <div class="d-inline-block me-4">
+                        <a class="text-danger text-decoration-underline" style="cursor:pointer;"
+                            onclick="reset_enrollment();"><i class="las la-redo-alt"></i> Reset</a>
+                    </div>
+
                 </div>
 
 
@@ -655,7 +694,7 @@
 
     <!--------------------------------------------- customer detail --------------------------------->
 
-    
+
     <script>
         document.addEventListener('DOMContentLoaded', function() {
             var residenceAddressCheck = document.getElementById('residence_address_check');
@@ -724,7 +763,7 @@
                         @endforeach --}}
                             @foreach ($plan as $row)
                                 <option data-minium="{{ $row->minimum_installment_amount }}"
-                                    value="{{ $row->id }}" @if($row->id == 1) selected @endif>
+                                    value="{{ $row->id }}" @if ($row->id == 1) selected @endif>
                                     {{ ucfirst($row->name) }}
                                 </option>
                             @endforeach
@@ -804,16 +843,19 @@
                 <div class="form-group">
 
                     <div class="buttonclass me-4 d-inline-block">
-                        <a class="text-decoration-none text-white" onclick="back_to_privious();"><i class="las la-arrow-left"></i>Back</a>
-                    </div>
-
-                    <div class="d-inline-block me-4">
-                        <a class="text-danger text-decoration-underline" style="cursor:pointer;" onclick="reset_enrollment();"><i class="las la-redo-alt"></i> Reset</a>
+                        <a class="text-decoration-none text-white" onclick="back_to_privious();"><i
+                                class="las la-arrow-left"></i>Back</a>
                     </div>
 
                     <div class="buttonclass1 mt40">
                         <button type="submit">Submit <i class="las la-arrow-right"></i></button>
                     </div>
+
+                    <div class="d-inline-block me-4">
+                        <a class="text-danger text-decoration-underline" style="cursor:pointer;"
+                            onclick="reset_enrollment();"><i class="las la-redo-alt"></i> Reset</a>
+                    </div>
+
                 </div>
 
 
@@ -823,7 +865,7 @@
 
 
     </div>
-{{-- 
+    {{-- 
     <script>
         document.getElementById('residence_address_check').addEventListener('change', function() {
             var nomineAddress = document.getElementById('nomine_address');
@@ -1077,7 +1119,7 @@
         @php
             $user = DB::table('users')
                 ->where('id', Session::get('temp_user_id'))
-                ->get(['plan_id', 'installment_amount', 'first_name','last_name','fullname','email', 'phone', 'id'])
+                ->get(['plan_id', 'installment_amount', 'first_name', 'last_name', 'fullname', 'email', 'phone', 'id'])
                 ->first();
 
             $user_detail = DB::table('userdetails')
@@ -1100,9 +1142,7 @@
                 ])
                 ->first();
 
-            $plan_name = DB::table('plans')
-                ->where('id', $user->plan_id)
-                ->value('name');
+            $plan_name = DB::table('plans')->where('id', $user->plan_id)->value('name');
         @endphp
 
         <div class="p-3 mb-3 text-white" style="background-color:#e1aa7a;">
@@ -1195,7 +1235,7 @@
                                     </strong>{{ !empty($user_detail->nominee_address) ? $user_detail->nominee_address : 'NA' }}
                                 </p>
                             </div>
-                            
+
                             <div class="col-md-6">
                                 <p class="card-text"><strong>Address : </strong>
                                     @php
@@ -1226,14 +1266,16 @@
         <div>
             <div class="steps-title pt-2">
                 <p>
-                    You are about to be redirected to https://surepass.io, a third party website. The information you provide on
+                    You are about to be redirected to https://surepass.io, a third party website. The information you
+                    provide on
                     the third party website is subject to the terms & conditions, privacy policies and practices of
                     the third party website and we are not responsible for the security and privacy of any information
                     that you may provide on the third party website. </p>
             </div>
         </div>
 
-        <form id="esign-aadhar-verify-request-otp" action="{{ url(route('account.create', ['param' => 'esign-aadhar-verify-request-otp'])) }}"
+        <form id="esign-aadhar-verify-request-otp"
+            action="{{ url(route('account.create', ['param' => 'esign-aadhar-verify-request-otp'])) }}"
             method="post">
             @csrf
 
@@ -1248,13 +1290,15 @@
                     <a class="" onclick="back_to_privious();"><i class="las la-arrow-left"></i> Back</a>
                 </div>
 
-                <div class="d-inline-block me-4">
-                    <a class="text-danger text-decoration-underline" style="cursor:pointer;" onclick="reset_enrollment();"><i class="las la-redo-alt"></i> Reset</a>
-                </div>
-
                 <div class="buttonclass1 mt40">
                     <button type="submit">Proceed <i class="las la-arrow-right"></i></button>
                 </div>
+
+                <div class="d-inline-block me-4">
+                    <a class="text-danger text-decoration-underline" style="cursor:pointer;"
+                        onclick="reset_enrollment();"><i class="las la-redo-alt"></i> Reset</a>
+                </div>
+
             </div>
 
         </form>
@@ -1405,7 +1449,7 @@
         @php
             $user = DB::table('users')
                 ->where('id', Session::get('temp_user_id'))
-                ->get(['plan_id', 'installment_amount', 'first_name','last_name','fullname','email', 'phone', 'id'])
+                ->get(['plan_id', 'installment_amount', 'first_name', 'last_name', 'fullname', 'email', 'phone', 'id'])
                 ->first();
 
             $user_detail = DB::table('userdetails')
@@ -1424,13 +1468,11 @@
                     'city',
                     'pincode',
                     'dob',
-                    'address'
+                    'address',
                 ])
                 ->first();
 
-            $plan_name = DB::table('plans')
-                ->where('id', $user->plan_id)
-                ->value('name');
+            $plan_name = DB::table('plans')->where('id', $user->plan_id)->value('name');
         @endphp
 
         <div class="p-3 mb-2 text-white" style="background-color:#e1aa7a;">
@@ -1558,16 +1600,17 @@
             @csrf
 
             <div class="form-group">
-                    <div class="buttonclass me-4 d-inline-block">
-                        <a class="" onclick="back_to_privious();"><i class="las la-arrow-left"></i> Back</a>
-                    </div>
+                <div class="buttonclass me-4 d-inline-block">
+                    <a class="" onclick="back_to_privious();"><i class="las la-arrow-left"></i> Back</a>
+                </div>
 
-                    <div class="d-inline-block me-4">
-                        <a class="text-danger text-decoration-underline" style="cursor:pointer;" onclick="reset_enrollment();"><i class="las la-redo-alt"></i> Reset</a>
-                    </div>
-                    
                 <div class="buttonclass1 mt30">
                     <button type="submit">Proceed Payment <i class="las la-arrow-right"></i></button>
+                </div>
+
+                <div class="d-inline-block me-4">
+                    <a class="text-danger text-decoration-underline" style="cursor:pointer;"
+                        onclick="reset_enrollment();"><i class="las la-redo-alt"></i> Reset</a>
                 </div>
             </div>
 
@@ -1588,7 +1631,17 @@
 
             $user = DB::table('users')
                 ->where('id', Session::get('temp_user_id'))
-                ->get(['plan_id', 'installment_amount', 'first_name','last_name','fullname','email', 'phone', 'id' , 'created_at'])
+                ->get([
+                    'plan_id',
+                    'installment_amount',
+                    'first_name',
+                    'last_name',
+                    'fullname',
+                    'email',
+                    'phone',
+                    'id',
+                    'created_at',
+                ])
                 ->first();
 
             $user_detail = DB::table('userdetails')
@@ -1611,38 +1664,29 @@
                 ])
                 ->first();
 
-            $plan_name = DB::table('plans')
-                ->where('id', $user->plan_id)
-                ->value('name');
+            $plan_name = DB::table('plans')->where('id', $user->plan_id)->value('name');
 
             $redemptions = DB::table('redemptions')
                 ->where('user_id', $user->id)
                 ->where('status', 1)
                 ->orderBy('id', 'desc') // Order by latest id
-                ->first(['id', 'created_at']);  // Get only the first record
+                ->first(['id', 'created_at']); // Get only the first record
 
             $account_count = DB::table('redemptions')->where('user_id', $user->id)->count();
 
             $transactions_details = null;
-            if(Session::has('transactions_id')){
-
-                $transactions_details =  DB::table('transactions')
-                ->where('id', Session::get('transactions_id'))
-                ->get([
-                    'payment_id',
-                    'payment_amount',
-                    'payment_type',
-                    'created_at',
-                ])
-                ->first();
-
+            if (Session::has('transactions_id')) {
+                $transactions_details = DB::table('transactions')
+                    ->where('id', Session::get('transactions_id'))
+                    ->get(['payment_id', 'payment_amount', 'payment_type', 'created_at'])
+                    ->first();
             }
 
             $account_no = account_no($redemptions->id, date('d-m-Y', strtotime($redemptions->created_at)));
 
         @endphp
 
-{{--
+        {{--
         <!-- <div class="p-3 mb-2 text-white" style="background-color:#e1aa7a;">
             <h5> Preview Info </h5>
         </div> -->
@@ -1667,7 +1711,7 @@
             --}}
 
 
-           
+
             {{-- <!-- <div class="col-md-4">
 
                 <div class="col-md-12 mt-2">
@@ -1691,45 +1735,50 @@
             --}}
 
 
-            
+
 
 
             <h2 class="success_heading text-center">you have successfully registered your account</h2>
             <h3 class="login_details text-center">your Transaction details are</h3>
 
-                    {{-- <div class="row col-md-6 p-3 px-2 mb-2 text-dark text-center mt-2 rounded-3" style="background-color:#fff;">
+            {{-- <div class="row col-md-6 p-3 px-2 mb-2 text-dark text-center mt-2 rounded-3" style="background-color:#fff;">
                         <p class="col-md-6 mb-0"><strong>User ID : </strong>{{ $user->phone }}</p>
                         <p class="col-md-6 mb-0"><strong>Password : </strong>{{ $user->phone }}</p>
                         <input type="hidden" name="phone" id="phone" value="{{ $user->phone }}"> 
-                    </div>--}}
+                    </div> --}}
 
-                    <input type="hidden" name="phone" id="phone" value="{{ $user->phone }}">
+            <input type="hidden" name="phone" id="phone" value="{{ $user->phone }}">
 
-                    <div class="col-12 col-md-8 col-lg-6 mt-3">
-                        @if(!Session::has('transactions_id'))
-                            <div class="alert alert-warning text-center mb-3" role="alert">
-                                Transaction details are being updated. If the amount is debited, it will sync within 10–15 minutes.
-                            </div>
-                        @endif
-
-                        <div class="card shadow-sm">
-                            <div class="card-body">
-                                <h4 class="fw-bold text-center mb-1">Transaction ID : {{ $transactions_details?->payment_id ?? '-' }}</h4>
-                                <p class="text-center mb-3">{{ $transactions_details?->created_at ? datetimeFormatter($transactions_details->created_at) : '-' }}</p>
-
-                                <div class="row g-2">
-                                    <p class="col-12 mb-0 text-center">Account No : {{ $account_no ?? '-' }}</p>
-                                    <p class="col-12 col-sm-6 mb-0">Plan Name : {{ $plan_name ?? '-' }}</p>
-                                    <p class="col-12 col-sm-6 mb-0">Installment Amount : {{ $transactions_details?->payment_amount ?? '-' }}</p>
-                                </div>
-
-                                <p class="text-center mb-0 mt-3">Your 1st Installment has been Successfully Completed</p>
-                            </div>
-                        </div>
+            <div class="col-12 col-md-8 col-lg-6 mt-3">
+                @if (!Session::has('transactions_id'))
+                    <div class="alert alert-warning text-center mb-3" role="alert">
+                        Transaction details are being updated. If the amount is debited, it will sync within 10–15
+                        minutes.
                     </div>
+                @endif
+
+                <div class="card shadow-sm">
+                    <div class="card-body">
+                        <h4 class="fw-bold text-center mb-1">Transaction ID :
+                            {{ $transactions_details?->payment_id ?? '-' }}</h4>
+                        <p class="text-center mb-3">
+                            {{ $transactions_details?->created_at ? datetimeFormatter($transactions_details->created_at) : '-' }}
+                        </p>
+
+                        <div class="row g-2">
+                            <p class="col-12 mb-0 text-center">Account No : {{ $account_no ?? '-' }}</p>
+                            <p class="col-12 col-sm-6 mb-0">Plan Name : {{ $plan_name ?? '-' }}</p>
+                            <p class="col-12 col-sm-6 mb-0">Installment Amount :
+                                {{ $transactions_details?->payment_amount ?? '-' }}</p>
+                        </div>
+
+                        <p class="text-center mb-0 mt-3">Your 1st Installment has been Successfully Completed</p>
+                    </div>
+                </div>
+            </div>
 
 
-            
+
             {{--
             <!-- <div class="col-md-12">
 
@@ -1810,7 +1859,7 @@
 
         </div>
 
-            {{--
+        {{--
         <!-- <div class="p-3 mb-2 text-white mt-2" style="background-color:#e1aa7a;">
             <h5> Login </h5>
         </div> -->
@@ -1819,10 +1868,11 @@
         <div>
         </div>
 
-        
+
         <div class="form-group text-center">
             <div class="buttonclass1 mt40">
-                <button id="login_page">{{ $account_count > 1 ? 'View My Accounts' : 'View Installments' }} <i class="las la-arrow-right"></i></button>
+                <button id="login_page">{{ $account_count > 1 ? 'View My Accounts' : 'View Installments' }} <i
+                        class="las la-arrow-right"></i></button>
             </div>
         </div>
 
