@@ -31,7 +31,9 @@
 
                                 <div class="bg-light border rounded-3 p-3 mb-3">
                                     <p class="mb-2">
-                                        If the amount is <strong>debited</strong> from your bank account, don’t worry — our system will automatically <strong>sync and update</strong> your installment within <strong>10–15 minutes</strong>.
+                                        
+                                        <strong>Note :</strong> If the amount has been debited from your bank account, please do not be concerned. In such cases, our system automatically reconciles the transaction and updates your account within 10–15 minutes. We kindly request you to wait for this duration before taking any further action.
+
                                     </p>
                                     <p class="mb-0">Please keep your Transaction ID for reference.</p>
                                 </div>
