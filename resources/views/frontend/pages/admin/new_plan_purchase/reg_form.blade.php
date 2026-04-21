@@ -253,7 +253,7 @@
 
             <div class="form-group mt-2">
                 <input type="checkbox" name="accept_term" id="agree" value="yes" required />
-                <label for="agree">I accept <a href="{{ url(route('terms')) }}">“Terms & conditions”</a> </label>
+                <label for="agree">I accept <a href="{{ url(route('terms')) }}" target="_blank" rel="noopener noreferrer">“Terms & conditions”</a> </label>
             </div>
 
 

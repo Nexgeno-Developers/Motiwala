@@ -137,6 +137,15 @@
                     <div class="col-md-12 information_tb">
 
                         <div class="table-responsive">
+                            @php
+                                $total_installment_amount = collect($redemption_items ?? [])->sum(function ($row) {
+                                    return (float) ($row->installment_amount ?? 0);
+                                });
+
+                                $total_reserved_gold = collect($redemption_items ?? [])->sum(function ($row) {
+                                    return (float) ($row->receivable_gold ?? 0);
+                                });
+                            @endphp
                             <table id="basic-datatable" class="table dt-responsive nowrap w-100">
                                 <thead>
                                     <tr>
@@ -150,10 +159,10 @@
                                             <th>Reserved Gold</th>
                                         @endif
                                         <th>Payment Type</th>
-                                        <th>Status</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
+                                         <th>Status</th>
+                                     </tr>
+                                 </thead>
+                                 <tbody>
                                     @php $i = 1; @endphp
                                     @foreach ($redemption_items as $row)
                                         {{-- @if ($row->due_date_start <= date('Y-m-d') && in_array($row->status, ['paid', 'pending'])) --}}
@@ -251,12 +260,23 @@
                                                 </td>
                                             </tr>
                                         {{-- @endif --}}
-                                    @endforeach
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-                </div>
+                                     @endforeach
+                                 </tbody>
+                                 <tfoot>
+                                     <tr>
+                                         <th colspan="5" class="text-end">Total</th>
+                                         <th>{{ $total_installment_amount }}</th>
+                                         @if($info->close_planid == 2)
+                                             <th>{{ gold_prifix($total_reserved_gold) ?? '-' }}</th>
+                                         @endif
+                                         <th></th>
+                                         <th></th>
+                                     </tr>
+                                 </tfoot>
+                             </table>
+                         </div>
+                     </div>
+                 </div>
             </div>
         </section>
     </main>
@@ -334,4 +354,3 @@
 @endif
 
 @endsection
-

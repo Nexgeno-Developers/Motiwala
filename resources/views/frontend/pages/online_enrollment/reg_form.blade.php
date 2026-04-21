@@ -30,7 +30,7 @@
 
             <div class="form-group mt-2">
                 <input class="me-2" type="checkbox" name="accept_term" id="agree" value="yes" required />
-                <label for="agree">I accept <a href="{{ url(route('terms')) }}">“Terms & conditions”</a></label>
+                <label for="agree">I accept <a href="{{ url(route('terms')) }}" target="_blank" rel="noopener noreferrer">“Terms & conditions”</a></label>
             </div>
 
 
@@ -104,7 +104,11 @@
                                 <button type="submit">Submit <i class="las la-arrow-right"></i></button>
                             </div>
                             
-                            <a class="ms-4 d-sm-inline d-block" id="resendOTPButton">Resend OTP</a>
+                            <span class="ms-4 d-sm-inline d-block" id="resendOtpTimerWrap">
+                                <span class="text-muted">Resend OTP in</span>
+                                <span id="resendOtpCountdown" class="fw-semibold">01:00</span>
+                            </span>
+                            <a class="ms-4 d-sm-inline d-none" id="resendOTPButton" data-phone="{{ Session::get('phone') }}">Resend OTP</a>
 
 
                         </div>
@@ -1059,7 +1063,7 @@
 
                 <p>The following screens will capture your Aadhaar number / VID and other relevant details required to
                     download Paperless-XML from UIDAI Portal <a
-                        href="https://myaadhaar.uidai.gov.in/">https://myaadhaar.uidai.gov.in/ </a> instead of
+                        href="https://myaadhaar.uidai.gov.in/" target="_blank" rel="noopener noreferrer">https://myaadhaar.uidai.gov.in/ </a> instead of
                     forwarding you to UIDAI portal.
                 </p>
 
@@ -1085,7 +1089,7 @@
 
             <div class="form-group mt-2">
                 <input type="checkbox" name="accept_term" id="agree" value="yes" required />
-                <label for="agree">I accept <a href="{{ url(route('terms')) }}">“Terms & conditions”</a></label>
+                <label for="agree">I accept <a href="{{ url(route('terms')) }}" target="_blank" rel="noopener noreferrer">“Terms & conditions”</a></label>
             </div>
 
 
@@ -1281,7 +1285,7 @@
 
             <div class="form-group mt-2">
                 <input type="checkbox" name="accept_term" id="agree" value="yes" required />
-                <label for="agree">I accept <a href="{{ url(route('terms')) }}">“Terms & conditions”</a> </label>
+                <label for="agree">I accept <a href="{{ url(route('terms')) }}" target="_blank" rel="noopener noreferrer">“Terms & conditions”</a> </label>
             </div>
 
 

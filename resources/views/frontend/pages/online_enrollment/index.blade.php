@@ -196,6 +196,109 @@
             return 'Something went wrong. Please try again after some time.';
         }
 
+        function formatCountdownMMSS(totalSeconds) {
+            const minutes = Math.floor(totalSeconds / 60);
+            const seconds = totalSeconds % 60;
+            return String(minutes).padStart(2, '0') + ':' + String(seconds).padStart(2, '0');
+        }
+
+        function otpCooldownKey(phone) {
+            const safePhone = (phone || '').toString().replace(/\D/g, '') || 'unknown';
+            return `otp_resend_available_at_${safePhone}`;
+        }
+
+        function initOtpResendCooldown() {
+            const $resendBtn = $('#resendOTPButton');
+            const $timerWrap = $('#resendOtpTimerWrap');
+            const $countdown = $('#resendOtpCountdown');
+
+            if (!$resendBtn.length || !$timerWrap.length || !$countdown.length) return;
+
+            const phone = $resendBtn.data('phone') || ($('#otp input[disabled]').val() || '');
+            const key = otpCooldownKey(phone);
+
+            if (window.__otpResendIntervalId) {
+                clearInterval(window.__otpResendIntervalId);
+                window.__otpResendIntervalId = null;
+            }
+
+             const now = Date.now();
+             let availableAt = parseInt(localStorage.getItem(key) || '', 10);
+             // Always enforce a 60s wait when Step-2 (Verify OTP) is shown.
+             // If the stored time is missing/invalid/expired, restart the cooldown from "now".
+             if (!Number.isFinite(availableAt) || availableAt <= now) {
+                 availableAt = now + 60 * 1000;
+                 localStorage.setItem(key, String(availableAt));
+             }
+
+            function render() {
+                const remainingMs = availableAt - Date.now();
+                const remainingSeconds = Math.max(0, Math.ceil(remainingMs / 1000));
+
+                if (remainingSeconds <= 0) {
+                    $timerWrap.addClass('d-none');
+                    $resendBtn.removeClass('d-none').addClass('d-block');
+                    $resendBtn.css('pointer-events', 'auto').removeClass('opacity-50');
+                    return false;
+                }
+
+                $resendBtn.addClass('d-none').removeClass('d-block');
+                $timerWrap.removeClass('d-none');
+                $countdown.text(formatCountdownMMSS(remainingSeconds));
+                return true;
+            }
+
+            render();
+            window.__otpResendIntervalId = setInterval(function () {
+                const keep = render();
+                if (!keep) {
+                    clearInterval(window.__otpResendIntervalId);
+                    window.__otpResendIntervalId = null;
+                }
+            }, 250);
+
+            $resendBtn.off('click.otpCooldown').on('click.otpCooldown', function (e) {
+                e.preventDefault();
+
+                // Guard against double click
+                $resendBtn.css('pointer-events', 'none').addClass('opacity-50');
+
+                var csrfToken = '{{ csrf_token() }}';
+                $.ajax({
+                    url: "{{ route('account.create', ['param' =>'resend-otp']) }}",
+                    type: "POST",
+                    headers: {
+                        'X-CSRF-TOKEN': csrfToken
+                    },
+                    timeout: 45000,
+                    success: function(response) {
+                        toastr.success(normalizeMessage(response?.response_message?.message), 'Success');
+                    },
+                    error: function(xhr, status) {
+                        const message = status === 'timeout'
+                            ? 'Request is taking longer than usual. Please try again after some time.'
+                            : extractAjaxErrorMessage(xhr);
+                        toastr.error(message, 'Error');
+                    },
+                    complete: function() {
+                        // Restart 60s cooldown (even if API failed, avoid rapid retries)
+                        availableAt = Date.now() + 60 * 1000;
+                        localStorage.setItem(key, String(availableAt));
+                        render();
+                        if (!window.__otpResendIntervalId) {
+                            window.__otpResendIntervalId = setInterval(function () {
+                                const keep = render();
+                                if (!keep) {
+                                    clearInterval(window.__otpResendIntervalId);
+                                    window.__otpResendIntervalId = null;
+                                }
+                            }, 250);
+                        }
+                    }
+                });
+            });
+        }
+
         function reset_enrollment(){
             if(!confirm('This will reset your registration and delete the incomplete account data. Do you want to continue?')){
                 return;
@@ -230,14 +333,50 @@
 
         /*------------------- form submit ajax --------------------*/
 
+        function setSubmitLoading($form, isLoading, loadingHtml){
+            const $btn = $form.find('button[type="submit"]').first();
+            if (!$btn.length) return;
+
+            const originalHtml = $btn.data('original-html') || $btn.html();
+            $btn.data('original-html', originalHtml);
+
+            if (isLoading) {
+                $btn.html(loadingHtml || 'Please wait... <i class="las la-spinner la-spin"></i>');
+                $btn.prop('disabled', true);
+                $btn.css('pointer-events', 'none');
+            } else {
+                $btn.html(originalHtml);
+                $btn.prop('disabled', false);
+                $btn.css('pointer-events', 'inherit');
+            }
+        }
+
+        function resetAllSubmitButtons(){
+            $('form').each(function(){
+                setSubmitLoading($(this), false);
+            });
+
+            // Reset any non-form loading buttons that may be preserved by bfcache.
+            const $purchaseBtn = $('#purchaseNewPlanBtn');
+            if ($purchaseBtn.length) {
+                const original = $purchaseBtn.data('original-html');
+                if (original) {
+                    $purchaseBtn.html(original).prop('disabled', false);
+                }
+            }
+        }
+
+        // Fix stuck loaders when navigating back/forward (bfcache)
+        window.addEventListener('pageshow', function(){
+            resetAllSubmitButtons();
+            initOtpResendCooldown();
+        });
+
         function ajax_form_submit(event, form){
 
             if (form.valid()) {
                 event.preventDefault();
-
-                var button = $(form).find('button[type="submit"]').html();
-                $(form).find('button[type="submit"]').html('please wait... <i class="las la-spinner la-spin"></i>');
-                $(form).find('button[type="submit"]').css('pointer-events', 'none');
+                setSubmitLoading(form, true, 'Please wait... <i class="las la-spinner la-spin"></i>');
                 
                 $.ajax({
                     url: $(form).attr('action'),
@@ -261,8 +400,7 @@
                             }
                         } else if(response.response_message.response == 'existing_active_plan') {
                             // User has active plan - show error and open login modal
-                            $(form).find('button[type="submit"]').html(button);
-                            $(form).find('button[type="submit"]').css('pointer-events', 'inherit');
+                            setSubmitLoading(form, false);
                             
                             toastr.error(normalizeMessage(response.response_message.message), 'Error');
                             
@@ -275,8 +413,7 @@
                                 }
                             }, 1000);
                         } else {
-                            $(form).find('button[type="submit"]').html(button);
-                            $(form).find('button[type="submit"]').css('pointer-events', 'inherit');
+                            setSubmitLoading(form, false);
 
                             toastr.error(normalizeMessage(response.response_message.message), response.response_message.response);
 
@@ -285,12 +422,14 @@
                         
                     },
                     error: function(xhr, status) {
-                        $(form).find('button[type="submit"]').html(button);
-                        $(form).find('button[type="submit"]').css('pointer-events', 'inherit');
+                        setSubmitLoading(form, false);
                         const message = status === 'timeout'
                             ? 'Request is taking longer than usual. Please try again after some time.'
                             : extractAjaxErrorMessage(xhr);
                         toastr.error(message, 'Error');
+                    },
+                    complete: function() {
+                        setSubmitLoading(form, false);
                     }
                 });
             } else {
@@ -301,8 +440,7 @@
                     errorMessage += value + '<br>';
                 });
                 toastr.error('Please fill the Mandatory fields ' + errorMessage, 'Error');
-                form.find('button[type="submit"]').html(button);
-                form.find('button[type="submit"]').css('pointer-events', 'inherit');
+                setSubmitLoading(form, false);
             }
 
         }
@@ -336,9 +474,7 @@
             if (form.valid()) {
                 event.preventDefault();
 
-                var button = $(form).find('button[type="submit"]').html();
-                $(form).find('button[type="submit"]').html('please wait... <i class="las la-spinner la-spin"></i>');
-                $(form).find('button[type="submit"]').css('pointer-events', 'none');
+                setSubmitLoading(form, true, 'Please wait... <i class="las la-spinner la-spin"></i>');
                 
                 $.ajax({
                     url: $(form).attr('action'),
@@ -350,8 +486,7 @@
                         
                         // Check if user has existing plan
                         if(rm.response == 'existing_plan') {
-                            $(form).find('button[type="submit"]').html(button);
-                            $(form).find('button[type="submit"]').css('pointer-events', 'inherit');
+                            setSubmitLoading(form, false);
                             
                             // Show popup with plan details
                             showExistingPlanPopup(rm.plans, rm.user_id, rm.redirect_url);
@@ -367,18 +502,19 @@
                                 }, 1500);
                             }
                         } else {
-                            $(form).find('button[type="submit"]').html(button);
-                            $(form).find('button[type="submit"]').css('pointer-events', 'inherit');
+                            setSubmitLoading(form, false);
                             toastr.error(normalizeMessage(rm.message), rm.response);
                         }
                     },
-                    error: function(xhr, status, error) {
-                        $(form).find('button[type="submit"]').html(button);
-                        $(form).find('button[type="submit"]').css('pointer-events', 'inherit');
+                    error: function(xhr, status) {
+                        setSubmitLoading(form, false);
                         const message = status === 'timeout'
                             ? 'Request is taking longer than usual. Please try again after some time.'
                             : extractAjaxErrorMessage(xhr);
                         toastr.error(message, 'Error');
+                    },
+                    complete: function() {
+                        setSubmitLoading(form, false);
                     }
                 });
             } else {
@@ -393,35 +529,11 @@
         });
     /*--------------------- verify-otp------------------*/    
 
-    /*--------------------- Resend-otp------------------*/    
-
+    /*--------------------- Resend-otp (Step 2) ------------------*/    
         $(document).ready(function(){
-            $('#resendOTPButton').click(function(e){
-                e.preventDefault();
-
-                var csrfToken = '{{ csrf_token() }}';
-
-                $.ajax({
-                    url: "{{ route('account.create', ['param' =>'resend-otp']) }}",
-                    type: "Post",
-                    headers: {
-                        'X-CSRF-TOKEN': csrfToken
-                    },
-                    timeout: 45000,
-                    success: function(response) {
-                        toastr.success(normalizeMessage(response.response_message.message), response.response_message.response);
-                    },
-                    error: function(xhr, status) {
-                        const message = status === 'timeout'
-                            ? 'Request is taking longer than usual. Please try again after some time.'
-                            : extractAjaxErrorMessage(xhr);
-                        toastr.error(message, 'Error');
-                    }
-                });
-            });
+            initOtpResendCooldown();
         });
-
-    /*--------------------- Resend-otp------------------*/  
+    /*--------------------- Resend-otp (Step 2) ------------------*/  
     
     /*--------------------- customer info ------------------*/ 
 
@@ -514,11 +626,15 @@
                     headers: {
                         'X-CSRF-TOKEN': csrfToken
                     },
+                    timeout: 45000,
                     success: function(response) {
-                        toastr.success(response.response_message.message, response.response_message.response);
+                        toastr.success(normalizeMessage(response?.response_message?.message), 'Success');
                     },
-                    error: function(xhr, status, error) {
-                        toastr.error(response.response_message.message, response.response_message.response);
+                    error: function(xhr, status) {
+                        const message = status === 'timeout'
+                            ? 'Request is taking longer than usual. Please try again after some time.'
+                            : extractAjaxErrorMessage(xhr);
+                        toastr.error(message, 'Error');
                     }
                 });
             });
@@ -542,58 +658,66 @@
 
     /*--------------------- esign aadhar verify ------------------*/ 
 
-    initValidate('#esign-aadhar-verify-request-otp');
+     initValidate('#esign-aadhar-verify-request-otp');
+ 
+     $('#preview-info form').on('submit', function(event){
+ 
+         var form = $(this);
+         
+         if (form.valid()) {
+             event.preventDefault();
 
-    $('#preview-info form').on('submit', function(event){
-
-        var form = $(this);
-        
-        if (form.valid()) {
-            event.preventDefault();
-
-            var button = $(form).find('button[type="submit"]').html();
-            $(form).find('button[type="submit"]').html('please wait... <i class="las la-spinner la-spin"></i>');
-            $(form).find('button[type="submit"]').css('pointer-events', 'none');
-            
-            $.ajax({
-                url: $(form).attr('action'),
-                type: "POST",
-                data: $(form).serialize(),
-                success: function (response) {
-                    if(response.response_message.response == 'success') {
-                        
-                        toastr.success(response.response_message.message, response.response_message.response);
-
-                        setTimeout(function() {
-                            //location.reload();
-                            window.location.href = response.response_message.url;
-                        }, 1500);
-
-                    }else{
-                        $(form).find('button[type="submit"]').html(button);
-                        $(form).find('button[type="submit"]').css('pointer-events', 'inherit');
-
-                        toastr.error(response.response_message.message, response.response_message.response);
-
-
-                    }
-                    
-                }
-            });
-        } else {
-            // Get all validation errors and display them in Toastr
-            var errors = form.validate().errorMap;
-            var errorMessage = '';
-            $.each(errors, function(key, value) {
-                errorMessage += value + '<br>';
-            });
-            toastr.error('Please fill the Mandatory fields' + errorMessage, 'Error');
-            form.find('button[type="submit"]').html(button);
-            form.find('button[type="submit"]').css('pointer-events', 'inherit');
-        }
-
-
-    });
+             let shouldResetLoader = true;
+             setSubmitLoading(form, true, 'Please wait... <i class="las la-spinner la-spin"></i>');
+             
+             $.ajax({
+                 url: $(form).attr('action'),
+                 type: "POST",
+                 data: $(form).serialize(),
+                 timeout: 45000,
+                 success: function (response) {
+                     if(response.response_message.response == 'success') {
+                         
+                         toastr.success(response.response_message.message, response.response_message.response);
+                         shouldResetLoader = false;
+ 
+                         setTimeout(function() {
+                             //location.reload();
+                             window.location.href = response.response_message.url;
+                         }, 1500);
+ 
+                     }else{
+                         setSubmitLoading(form, false);
+ 
+                         toastr.error(response.response_message.message, response.response_message.response);
+ 
+ 
+                     }
+                     
+                 },
+                 error: function(xhr, status) {
+                     const message = status === 'timeout'
+                         ? 'Request is taking longer than usual. Please try again after some time.'
+                         : extractAjaxErrorMessage(xhr);
+                     toastr.error(message, 'Error');
+                 },
+                 complete: function() {
+                     if (shouldResetLoader) setSubmitLoading(form, false);
+                 }
+             });
+         } else {
+             // Get all validation errors and display them in Toastr
+             var errors = form.validate().errorMap;
+             var errorMessage = '';
+             $.each(errors, function(key, value) {
+                 errorMessage += value + '<br>';
+             });
+             toastr.error('Please fill the Mandatory fields' + errorMessage, 'Error');
+             setSubmitLoading(form, false);
+         }
+ 
+ 
+     });
 
     /*--------------------- esign aadhar verify ------------------*/
 
@@ -608,57 +732,65 @@
 
         initValidate('#payment-gateway');
 
-        $('#last-preview-info form').on('submit', function(event){
-
-            var form = $(this);
-            if (form.valid()) {
-                event.preventDefault();
-
-                var button = $(form).find('button[type="submit"]').html();
-                $(form).find('button[type="submit"]').html('please wait... <i class="las la-spinner la-spin"></i>');
-                $(form).find('button[type="submit"]').css('pointer-events', 'none');
-                
-                $.ajax({
-                    url: $(form).attr('action'),
-                    type: "POST",
-                    data: $(form).serialize(),
-                    success: function (response) {
-                        if(response.response_message.response == 'success') {
-                            
-                            toastr.success(response.response_message.message, response.response_message.response);
-
-                            var orderId = response.response_message.orderId;
-                            var redirectUrl = "{{ url('/create_payumoney') }}/" + orderId;
-
-                            setTimeout(function() {
-                                //location.reload();
-                                window.location.href = redirectUrl;
-                            }, 1500);
-
-                        }else{
-                            $(form).find('button[type="submit"]').html(button);
-                            $(form).find('button[type="submit"]').css('pointer-events', 'inherit');
-
-                            toastr.error(response.response_message.message, response.response_message.response);
-
-
-                        }
-                        
-                    }
-                });
-            } else {
-                // Get all validation errors and display them in Toastr
-                var errors = form.validate().errorMap;
-                var errorMessage = '';
-                $.each(errors, function(key, value) {
-                    errorMessage += value + '<br>';
-                });
-                toastr.error('Please fill the Mandatory fields' + errorMessage, 'Error');
-                form.find('button[type="submit"]').html(button);
-                form.find('button[type="submit"]').css('pointer-events', 'inherit');
-            }
-
-        });
+         $('#last-preview-info form').on('submit', function(event){
+ 
+             var form = $(this);
+             if (form.valid()) {
+                 event.preventDefault();
+ 
+                 let shouldResetLoader = true;
+                 setSubmitLoading(form, true, 'Please wait... <i class="las la-spinner la-spin"></i>');
+                 
+                 $.ajax({
+                     url: $(form).attr('action'),
+                     type: "POST",
+                     data: $(form).serialize(),
+                     timeout: 45000,
+                     success: function (response) {
+                         if(response.response_message.response == 'success') {
+                             
+                             toastr.success(response.response_message.message, response.response_message.response);
+                             shouldResetLoader = false;
+ 
+                             var orderId = response.response_message.orderId;
+                             var redirectUrl = "{{ url('/create_payumoney') }}/" + orderId;
+ 
+                             setTimeout(function() {
+                                 //location.reload();
+                                 window.location.href = redirectUrl;
+                             }, 1500);
+ 
+                         }else{
+                             setSubmitLoading(form, false);
+ 
+                             toastr.error(response.response_message.message, response.response_message.response);
+ 
+ 
+                         }
+                         
+                     },
+                     error: function(xhr, status) {
+                         const message = status === 'timeout'
+                             ? 'Request is taking longer than usual. Please try again after some time.'
+                             : extractAjaxErrorMessage(xhr);
+                         toastr.error(message, 'Error');
+                     },
+                     complete: function() {
+                         if (shouldResetLoader) setSubmitLoading(form, false);
+                     }
+                 });
+             } else {
+                 // Get all validation errors and display them in Toastr
+                 var errors = form.validate().errorMap;
+                 var errorMessage = '';
+                 $.each(errors, function(key, value) {
+                     errorMessage += value + '<br>';
+                 });
+                 toastr.error('Please fill the Mandatory fields' + errorMessage, 'Error');
+                 setSubmitLoading(form, false);
+             }
+ 
+         });
 
     /*--------------------- Payment Gateway ------------------*/ 
 
@@ -816,6 +948,8 @@
             var redirectUrl = $(this).data('redirect-url');
             var button = $(this);
             
+            const originalHtml = button.data('original-html') || button.html();
+            button.data('original-html', originalHtml);
             button.html('<i class="las la-spinner la-spin"></i> Logging in...').prop('disabled', true);
             
             $.ajax({
@@ -832,12 +966,12 @@
                             window.location.href = redirectUrl;
                         }, 800);
                     } else {
-                        button.html('<i class="las la-shopping-cart"></i> Purchase New Plan').prop('disabled', false);
+                        button.html(originalHtml).prop('disabled', false);
                         toastr.error(response.message, 'Error');
                     }
                 },
                 error: function(xhr, status, error) {
-                    button.html('<i class="las la-shopping-cart"></i> Purchase New Plan').prop('disabled', false);
+                    button.html(originalHtml).prop('disabled', false);
                     toastr.error('Something went wrong. Please try again.', 'Error');
                 }
             });
