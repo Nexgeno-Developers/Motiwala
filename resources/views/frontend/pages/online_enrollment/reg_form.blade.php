@@ -104,11 +104,11 @@
                                 <button type="submit">Submit <i class="las la-arrow-right"></i></button>
                             </div>
                             
-                            <span class="ms-4 d-sm-inline d-block" id="resendOtpTimerWrap">
+                            <span class="ms-4 d-inline-block" id="resendOtpTimerWrap">
                                 <span class="text-muted">Resend OTP in</span>
                                 <span id="resendOtpCountdown" class="fw-semibold">01:00</span>
                             </span>
-                            <a href="#" role="button" class="ms-4 d-sm-inline d-none" id="resendOTPButton" data-phone="{{ Session::get('phone') }}">Resend OTP</a>
+                            <a href="#" role="button" class="ms-4 d-none" id="resendOTPButton" data-phone="{{ Session::get('phone') }}">Resend OTP</a>
 
 
                         </div>

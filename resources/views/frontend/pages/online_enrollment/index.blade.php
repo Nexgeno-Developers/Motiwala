@@ -231,22 +231,25 @@
                  localStorage.setItem(key, String(availableAt));
              }
 
-            function render() {
-                const remainingMs = availableAt - Date.now();
-                const remainingSeconds = Math.max(0, Math.ceil(remainingMs / 1000));
-
-                if (remainingSeconds <= 0) {
-                    $timerWrap.addClass('d-none');
-                    $resendBtn.removeClass('d-none').addClass('d-block');
-                    $resendBtn.css('pointer-events', 'auto').removeClass('opacity-50');
-                    return false;
-                }
-
-                $resendBtn.addClass('d-none').removeClass('d-block');
-                $timerWrap.removeClass('d-none');
-                $countdown.text(formatCountdownMMSS(remainingSeconds));
-                return true;
-            }
+             function render() {
+                 const remainingMs = availableAt - Date.now();
+                 // Use floor for display so it doesn't stick at 00:01 near the end.
+                 // Use remainingMs <= 0 for the actual expiry check.
+                 const remainingSeconds = Math.max(0, Math.floor(remainingMs / 1000));
+ 
+                 if (remainingMs <= 0) {
+                     $timerWrap.addClass('d-none');
+                     $resendBtn.removeClass('d-none').addClass('d-inline');
+                     $resendBtn.css('pointer-events', 'auto').removeClass('opacity-50');
+                     return false;
+                 }
+ 
+                 // Show only timer while counting down
+                 $resendBtn.addClass('d-none').removeClass('d-inline');
+                 $timerWrap.removeClass('d-none');
+                 $countdown.text(formatCountdownMMSS(remainingSeconds));
+                 return true;
+             }
 
             render();
             window.__otpResendIntervalId = setInterval(function () {
