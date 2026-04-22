@@ -415,6 +415,14 @@
 
     <div id="customer-detail" class="paddingbtm100">
 
+        @php
+            // Default values to prevent null-property errors when session/temp user is missing/expired.
+            $user = $user ?? null;
+            $user_detail = $user_detail ?? null;
+            $customer_address = $customer_address ?? '';
+            $fullname = $fullname ?? '';
+        @endphp
+
 
         <div class="p-3 mb-2 text-white" style="background-color:#e1aa7a;">
             <h5 class="mb-0"> Customer Information </h5>
@@ -523,8 +531,8 @@
                 <div class="col-md-4">
                     <div class="form-group mt-md-5 mt-3 adhar_field">
                         <label class="pb-2">Email *</label>
-                        <input type="eamil" class="form-control" name="email"
-                            placeholder="Please Enter Your Email Id" value="{{ $user->email }}" required />
+                        <input type="email" class="form-control" name="email"
+                            placeholder="Please Enter Your Email Id" value="{{ optional($user)->email }}" required />
                     </div>
                 </div>
 
@@ -533,7 +541,7 @@
                         <label class="pb-2">Pan Card Number </label>
                         <input type="text" class="form-control text-uppercase" name="pan_number"
                             placeholder="Please Enter Your Pan Card Number" pattern="[0-9A-Za-z]+"
-                            value="{{ $user_detail->pan_number }}" minlength="10" maxlength="10" />
+                            value="{{ optional($user_detail)->pan_number }}" minlength="10" maxlength="10" />
                     </div>
                 </div>
 
@@ -593,14 +601,14 @@
                 <div class="col-md-8">
                     <div class="form-group mt-md-5 mt-3 adhar_field">
                         <label class="pb-3">Address *</label>
-                        <textarea class="form-control height15" row="2" name="address" id="address" style="height: 103px;">{{ $user_detail->address ?? $customer_address }}</textarea>
+                        <textarea class="form-control height15" row="2" name="address" id="address" style="height: 103px;">{{ optional($user_detail)->address ?? $customer_address }}</textarea>
                     </div>
                 </div>
 
                 <div class="col-md-4">
                     <div class="form-group mt-md-5 mt-3 adhar_field">
                         <label class="pb-3">DOB * ( As per Aadhar )</label>
-                        <input type="date" class="form-control" name="dob" value="{{ $user_detail->dob }}"
+                        <input type="date" class="form-control" name="dob" value="{{ optional($user_detail)->dob }}"
                             max="{{ date('Y-m-d', strtotime('-18 years')) }}" required />
                     </div>
                 </div>
@@ -617,7 +625,7 @@
                         <label class="pb-2">Name </label>
                         <input type="text" class="form-control  uppercase" name="nominee_name"
                             pattern="[A-Za-z]+" minlength="3" placeholder="Please Enter Your Nominee Name"
-                            value="{{ $user_detail->nominee_name }}" />
+                            value="{{ optional($user_detail)->nominee_name }}" />
                     </div>
                 </div>
 
@@ -626,7 +634,7 @@
                         <label class="pb-2">Contact Number </label>
                         <input type="text" class="form-control" name="nominee_phone" pattern="[0-9]+"
                             minlength="10" maxlength="10" placeholder="Please Enter Your Nominee Contact Number"
-                            value="{{ $user_detail->nominee_phone }}" />
+                            value="{{ optional($user_detail)->nominee_phone }}" />
                     </div>
                 </div>
 
@@ -634,14 +642,14 @@
                     <div class="form-group mt-md-5 mt-3 adhar_field">
                         <label class="pb-2">Date Of Birth</label>
                         <input type="date" class="form-control" name="nominee_dob"
-                            value="{{ $user_detail->nominee_dob }}" max="{{ date('Y-m-d') }}" />
+                            value="{{ optional($user_detail)->nominee_dob }}" max="{{ date('Y-m-d') }}" />
                     </div>
                 </div>
 
                 <div class="col-md-8" id="nomine_address">
                     <div class="form-group mt-md-5 mt-3 adhar_field">
                         <label class="pb-3">Address </label>
-                        <textarea class="form-control height15" row="2" name="nominee_address" style="height: 103px;">{{ $user_detail->nominee_address }}</textarea>
+                        <textarea class="form-control height15" row="2" name="nominee_address" style="height: 103px;">{{ optional($user_detail)->nominee_address }}</textarea>
                     </div>
                 </div>
 
@@ -658,7 +666,7 @@
                         <label class="pb-2">Relationship with Account Holder</label>
                         <input type="text" class="form-control" name="nominee_relation" pattern="[A-Za-z]+"
                             minlength="3" placeholder="Please Enter Your Relationship with Account Holder"
-                            value="{{ $user_detail->nominee_relation }}" />
+                            value="{{ optional($user_detail)->nominee_relation }}" />
                     </div>
                 </div>
 
@@ -1350,7 +1358,7 @@
                     <div class="col-md-4">
                         <div class="form-group mt-3 adhar_field">
                             <label class="pb-2">Email *</label>
-                            <input type="eamil" class="form-control" name="email"
+                            <input type="email" class="form-control" name="email"
                                 placeholder="Please Enter Your Email Id" value="{{ $user->email }}" readonly
                                 required />
                         </div>

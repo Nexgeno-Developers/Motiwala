@@ -8,6 +8,14 @@
 
 @section('page.content')
 
+<style>
+    .main {
+        min-height: 55vh;
+        display: flex;
+        flex-direction: column;
+    }
+</style>
+
 
 
     <!-- -------------------- career banner start ---------------- -->

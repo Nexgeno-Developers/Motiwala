@@ -647,7 +647,7 @@ class AccountController extends Controller
 
  /*--=================================  Registration user ==================================================---*/
 
-    public function online_enrollment()
+    public function online_enrollment(Request $request)
     {
         return view('frontend.pages.online_enrollment.index');
     }
@@ -1543,19 +1543,9 @@ class AccountController extends Controller
     {
 
         $validator = Validator::make($request->all(), [
-            // 'title' => 'required',
-            // 'first_name' => 'required|string|regex:/^[A-Za-z\s,.\'\/&]+$/|min:3',
-            // 'last_name' => 'required|string|regex:/^[A-Za-z\s,.\'\/&]+$/|min:1',
             'fullname' => 'required|string|regex:/^[A-Za-z\s,.\'\/&]+$/|min:3',
             'email' => 'required|email',
-            // 'flat_no' => 'required|min:1',
-            // 'street' => 'required|string|regex:/^[A-Za-z0-9\s,.\'\/&]+$/|min:3',
-            // 'locality' => 'required|string|regex:/^[A-Za-z0-9\s,.\'\/&]+$/|min:3',
-            // 'state' => 'required|string|regex:/^[A-Za-z\s,.\'\/&]+$/|min:3',
-            // 'city' => 'required|string|regex:/^[A-Za-z\s,.\'\/&]+$/|min:3',
-            // 'address' => ['required', 'string', 'regex:/^[A-Za-z0-9\s,.\/\'&]+$/i', 'min:3', 'max:350'],
             'address' => ['required', 'string', 'regex:/^[A-Za-z0-9\s,.\'\/&()\-]+$/i', 'min:3', 'max:350'],
-            // 'pincode' => 'required|regex:/^[\d\s-]+$/|min:6',
             'pan_number' => 'nullable|string|regex:/^[A-Za-z0-9\s,.\'\/&]+$/|min:10|max:10',
 
             'nominee_name' => ['nullable', 'string', 'regex:/^[A-Za-z\s,.\'\/&]+$/', 'min:3', 'max:250'],
@@ -1565,9 +1555,7 @@ class AccountController extends Controller
 
             'dob' => ['required', 'date', function ($attribute, $value, $fail) {
                 $dob = Carbon::parse($value);
-                $age = $dob->diffInYears(Carbon::now());
-
-                if ($age < 18) {
+                if ($dob->diffInYears(Carbon::now()) < 18) {
                     $fail('You must be at least 18 years old.');
                 }
             }],
@@ -1575,9 +1563,8 @@ class AccountController extends Controller
 
         if ($validator->fails()) {
             $rsp_msg['response'] = 'error';
-            $rsp_msg['message']  = $validator->errors()->first();
-            $rsp_msg['errors']  = $validator->errors();
-
+            $rsp_msg['message'] = $validator->errors()->first();
+            $rsp_msg['errors'] = $validator->errors();
             return $rsp_msg;
         }
 
@@ -1595,12 +1582,6 @@ class AccountController extends Controller
             return $rsp_msg;
         }
 
-        if ($request->has('residence_address_check')) {
-            $address = $request->input('residence_nominee_address');
-        } else {
-            $address = $request->input('nominee_address');
-        }
-
         $tempUserId = (int) Session::get('temp_user_id');
         if ($tempUserId <= 0) {
             $rsp_msg['response'] = 'error';
@@ -1608,11 +1589,17 @@ class AccountController extends Controller
             return $rsp_msg;
         }
 
-        $userRow = DB::table('users')->where('id', $tempUserId)->first(['id', 'phone']);
+        $nomineeAddress = $request->boolean('residence_address_check')
+            ? $request->input('residence_nominee_address')
+            : $request->input('nominee_address');
+
+
+        $userRow = DB::table('users')->where('id', $tempUserId)->first(['id', 'phone', 'status']);
         if (!$userRow) {
-            $rsp_msg['response'] = 'error';
-            $rsp_msg['message']  = "User not found. Please try again.";
-            return $rsp_msg;
+            return [
+                'response' => 'error',
+                'message' => 'User not found. Please try again.',
+            ];
         }
 
         $phone = (string) ($userRow->phone ?? '');
@@ -1622,35 +1609,47 @@ class AccountController extends Controller
             return $rsp_msg;
         }
 
-        DB::transaction(function () use ($request, $tempUserId, $phone, $email, $address) {
-            DB::table('users')->where('id', $tempUserId)->update([
-                'fullname' => $request->input('fullname'),
-                'email' => $email,
-                'password' => bcrypt($phone),
-                'step' => 6,
-                'updated_at' => now(),
-            ]);
+        try {
+            DB::transaction(function () use ($request, $tempUserId, $phone, $email, $nomineeAddress) {
+                DB::table('users')->where('id', $tempUserId)->update([
+                    'fullname' => $request->input('fullname'),
+                    'email' => $email,
+                    'password' => bcrypt($phone),
+                    'step' => 6,
+                    'updated_at' => now(),
+                ]);
 
-            DB::table('userdetails')->where('user_id', $tempUserId)->update([
-                'dob' => $request->input('dob'),
-                'pan_number' => strtoupper($request->input('pan_number')),
-                'address' => $request->input('address'),
+                DB::table('userdetails')->where('user_id', $tempUserId)->update([
+                    'dob' => $request->input('dob'),
+                    'pan_number' => strtoupper((string) $request->input('pan_number')),
+                    'address' => $request->input('address'),
 
-                'nominee_name' => $request->input('nominee_name'),
-                'nominee_phone' => $request->input('nominee_phone'),
-                'nominee_dob' => $request->input('nominee_dob'),
-                'nominee_address' => $address,
-                'nominee_relation' => $request->input('nominee_relation'),
-                'updated_at' => now(),
-            ]);
-        });
-
+                    'nominee_name' => $request->input('nominee_name'),
+                    'nominee_phone' => $request->input('nominee_phone'),
+                    'nominee_dob' => $request->input('nominee_dob'),
+                    'nominee_address' => $nomineeAddress,
+                    'nominee_relation' => $request->input('nominee_relation'),
+                    'updated_at' => now(),
+                ]);
+            });
+        } catch (\Illuminate\Database\QueryException $e) {
+            $sqlState = (string) ($e->errorInfo[0] ?? '');
+            $errorCode = (string) ($e->errorInfo[1] ?? '');
+            if ($sqlState === '23000' && $errorCode === '1062') {
+                return [
+                    'response' => 'error',
+                    'message' => 'This email is already registered. Please use a different email or login.',
+                ];
+            }
+            throw $e;
+        }
+        
         Session::put('step', 7);
 
-        $rsp_msg['response'] = 'success';
-        $rsp_msg['message']  = "Customer details saved successfully. Please proceed.";
-
-        return $rsp_msg;
+        return [
+            'response' => 'success',
+            'message' => 'Customer details saved successfully. Please proceed.',
+        ];
     }
 
     public function update_plan_detail($request)
