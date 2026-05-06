@@ -3,6 +3,7 @@
 namespace App\Exceptions;
 
 use Illuminate\Foundation\Exceptions\Handler as ExceptionHandler;
+use Illuminate\Session\TokenMismatchException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Illuminate\Support\Facades\Redirect;
 use Throwable;
@@ -34,6 +35,20 @@ class Handler extends ExceptionHandler
     {
         if ($exception instanceof NotFoundHttpException) {
             return Redirect::route('error_page');
+        }
+
+        if ($exception instanceof TokenMismatchException) {
+            $message = 'Your session has expired. Please refresh the page and try again.';
+
+            if ($request->expectsJson() || $request->wantsJson() || $request->ajax()) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => $message,
+                ], 419);
+            }
+
+            return response()
+                ->view('errors.419', ['message' => $message], 419);
         }
 
         return parent::render($request, $exception);
