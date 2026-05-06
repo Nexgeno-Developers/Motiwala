@@ -119,6 +119,7 @@ class PayumoneyController extends Controller
     public function payment_success_installment(Request $request)
     {
         $input = $request->all();
+        $status = $input['status'] ?? 'success';
 
         PaymentLog::info('payu.installment.callback.received', [
             'ip' => $request->ip(),
@@ -130,51 +131,61 @@ class PayumoneyController extends Controller
         if (empty($input)) {
             PaymentLog::warning('payu.installment.callback.empty_body');
 
-            session()->flash('toastr', [
-                'type' => 'error',
-                'message' => 'We did not receive complete payment details. Please try again after some time.',
-                'title' => 'Error',
-            ]);
-            return redirect()->route('pay-installments');
+            return $this->renderInstallmentFailure(
+                'We did not receive complete payment details. Please try again after some time.',
+                [],
+                0
+            );
         }
 
         $txnid = $input['txnid'] ?? null;
         if (! $txnid) {
             PaymentLog::warning('payu.installment.callback.missing_txnid');
 
-            session()->flash('toastr', [
-                'type' => 'error',
-                'message' => 'We did not receive the transaction ID from the payment gateway. Please try again after some time.',
-                'title' => 'Error',
-            ]);
-            return redirect()->route('pay-installments');
+            return $this->renderInstallmentFailure(
+                'We did not receive the transaction ID from the payment gateway. Please try again after some time.',
+                $input,
+                0
+            );
         }
 
         $order = DB::table('temp_transactions')->where('payment_id', $txnid)->first();
         if (! $order) {
             PaymentLog::error('payu.installment.callback.temp_order_not_found', ['txnid' => $txnid]);
-            session()->flash('toastr', [
-                'type' => 'error',
-                'message' => 'We could not match this payment to an order. Please contact support with transaction ID: '.$txnid,
-                'title' => 'Error',
-            ]);
 
-            return redirect()->route('pay-installments');
+            return $this->renderInstallmentFailure(
+                'We could not match this payment to an order. Please contact support with transaction ID: '.$txnid,
+                ['status' => $status, 'txnid' => $txnid] + $input,
+                0
+            );
         }
 
         if ($order->payment_status === 'paid') {
             PaymentLog::info('payu.installment.callback.idempotent_skip', ['txnid' => $txnid]);
 
-            session()->flash('toastr', [
-                'type' => 'success',
-                'message' => 'Payment already received and processed.',
-                'title' => 'Success',
-            ]);
-            return redirect()->route('pay-installments');
+            try {
+                Auth::guard('web')->loginUsingId($order->temp_user_id);
+                Session::put('user_id', $order->temp_user_id);
+            } catch (Throwable $e) {
+                PaymentLog::exception('payu.installment.callback.login_failed', $e, ['txnid' => $txnid]);
+            }
+
+            return $this->renderInstallmentSuccess(
+                'Payment already received and processed.',
+                ['status' => $status, 'txnid' => $txnid],
+                (int) ($order->temp_user_id ?? 0),
+                (float) ($order->grand_total ?? 0),
+                null,
+                'success'
+            );
         }
 
-        Auth::guard('web')->loginUsingId($order->temp_user_id);
-        Session::put('user_id', $order->temp_user_id);
+        try {
+            Auth::guard('web')->loginUsingId($order->temp_user_id);
+            Session::put('user_id', $order->temp_user_id);
+        } catch (Throwable $e) {
+            PaymentLog::exception('payu.installment.callback.login_failed', $e, ['txnid' => $txnid]);
+        }
 
         $amount = $order->grand_total;
 
@@ -200,13 +211,11 @@ class PayumoneyController extends Controller
         } catch (Throwable $e) {
             PaymentLog::exception('payu.installment.callback.transaction_insert_failed', $e, ['txnid' => $txnid]);
 
-            session()->flash('toastr', [
-                'type' => 'error',
-                'message' => 'Payment recorded failed. Contact support with ID: '.$txnid,
-                'title' => 'Error',
-            ]);
-
-            return redirect()->route('pay-installments');
+            return $this->renderInstallmentFailure(
+                'We received the payment, but could not record it in our system. Please contact support with transaction ID: '.$txnid,
+                ['status' => $status, 'txnid' => $txnid] + $input,
+                (int) ($order->temp_user_id ?? 0)
+            );
         }
 
         $redemption = DB::table('redemptions')
@@ -220,13 +229,14 @@ class PayumoneyController extends Controller
                 'user_id' => $order->temp_user_id,
                 'transactions_id' => $transactions_id,
             ]);
-            session()->flash('toastr', [
-                'type' => 'error',
-                'message' => 'Payment received but no active plan was found. Our team will reconcile your account.',
-                'title' => 'Attention',
-            ]);
-
-            return redirect()->route('pay-installments');
+            return $this->renderInstallmentSuccess(
+                'Payment received successfully, but we could not update your plan automatically. Our team will reconcile your account within 10–15 minutes.',
+                ['status' => $status, 'txnid' => $txnid],
+                (int) ($order->temp_user_id ?? 0),
+                (float) $amount,
+                null,
+                'warning'
+            );
         }
 
         $redemption_items = DB::table('redemption_items')
@@ -240,13 +250,14 @@ class PayumoneyController extends Controller
                 'redemption_id' => $redemption->id,
                 'transactions_id' => $transactions_id,
             ]);
-            session()->flash('toastr', [
-                'type' => 'error',
-                'message' => 'Payment received but no pending installment was found. Please contact support.',
-                'title' => 'Error',
-            ]);
-
-            return redirect()->route('pay-installments');
+            return $this->renderInstallmentSuccess(
+                'Payment received successfully, but we could not find a pending installment to update. Our team will reconcile your account within 10–15 minutes.',
+                ['status' => $status, 'txnid' => $txnid],
+                (int) ($order->temp_user_id ?? 0),
+                (float) $amount,
+                null,
+                'warning'
+            );
         }
 
         $installmentNo = (int) $redemption_items->installment_no;
@@ -328,7 +339,14 @@ class PayumoneyController extends Controller
             'installment' => $installmentLabel,
         ]);
 
-        return redirect()->route('pay-installments');
+        return $this->renderInstallmentSuccess(
+            'Installment paid successfully.',
+            ['status' => $status, 'txnid' => $txnid],
+            (int) ($order->temp_user_id ?? 0),
+            (float) $amount,
+            $installmentLabel,
+            'success'
+        );
     }
 
     private function formatInstallmentOrdinal(int $installmentNo): string
@@ -349,6 +367,7 @@ class PayumoneyController extends Controller
     public function payment_cancel_installment(Request $request)
     {
         $data = $request->all();
+        $status = $data['status'] ?? 'failed';
 
         PaymentLog::info('payu.installment.cancel.received', [
             'ip' => $request->ip(),
@@ -358,24 +377,22 @@ class PayumoneyController extends Controller
         if (empty($data)) {
             PaymentLog::warning('payu.installment.cancel.empty_body');
 
-            session()->flash('toastr', [
-                'type' => 'error',
-                'message' => 'We did not receive complete payment details. Please try again after some time.',
-                'title' => 'Error',
-            ]);
-            return redirect()->route('pay-installments');
+            return $this->renderInstallmentFailure(
+                'We did not receive complete payment details. Please try again after some time.',
+                [],
+                0
+            );
         }
 
         $txnid = $data['txnid'] ?? null;
         if (! $txnid) {
             PaymentLog::warning('payu.installment.cancel.missing_txnid');
 
-            session()->flash('toastr', [
-                'type' => 'error',
-                'message' => 'We did not receive the transaction ID from the payment gateway. Please try again after some time.',
-                'title' => 'Error',
-            ]);
-            return redirect()->route('pay-installments');
+            return $this->renderInstallmentFailure(
+                'We did not receive the transaction ID from the payment gateway. Please try again after some time.',
+                $data,
+                0
+            );
         }
 
         $order = DB::table('temp_transactions')->where('payment_id', $txnid)->first();
@@ -383,11 +400,15 @@ class PayumoneyController extends Controller
             PaymentLog::warning('payu.installment.cancel.order_not_found', ['txnid' => $txnid]);
             $errorMessage = $data['error_Message'] ?? $data['error_message'] ?? 'Payment failed or cancelled';
 
-            return $this->renderInstallmentFailure($errorMessage, $data, 0);
+            return $this->renderInstallmentFailure($errorMessage, ['status' => $status, 'txnid' => $txnid] + $data, 0);
         }
 
-        Auth::guard('web')->loginUsingId($order->temp_user_id);
-        Session::put('user_id', $order->temp_user_id);
+        try {
+            Auth::guard('web')->loginUsingId($order->temp_user_id);
+            Session::put('user_id', $order->temp_user_id);
+        } catch (Throwable $e) {
+            PaymentLog::exception('payu.installment.cancel.login_failed', $e, ['txnid' => $txnid]);
+        }
 
         DB::table('temp_transactions')
             ->where('payment_id', $txnid)
@@ -405,7 +426,7 @@ class PayumoneyController extends Controller
 
         $temp_user_id = $temp_user ? $temp_user->temp_user_id : 0;
 
-        return $this->renderInstallmentFailure($errorMessage, $data, $temp_user_id);
+        return $this->renderInstallmentFailure($errorMessage, ['status' => $status, 'txnid' => $txnid] + $data, $temp_user_id);
     }
 
     /**
@@ -427,6 +448,34 @@ class PayumoneyController extends Controller
                 'errorMessage' => $errorMessage,
                 'data' => $data,
                 'temp_user_id' => $temp_user_id,
+            ]
+        );
+    }
+
+    private function renderInstallmentSuccess(
+        string $successMessage,
+        array $data,
+        int $temp_user_id,
+        float $amount,
+        ?string $installmentLabel = null,
+        string $alertType = 'success'
+    ) {
+        $data = array_merge([
+            'status' => 'success',
+            'txnid' => '',
+        ], $data);
+
+        return View::first(
+            [
+                'frontend.payumoney.success_installment',
+            ],
+            [
+                'successMessage' => $successMessage,
+                'data' => $data,
+                'temp_user_id' => $temp_user_id,
+                'amount' => $amount,
+                'installmentLabel' => $installmentLabel,
+                'alertType' => $alertType,
             ]
         );
     }
