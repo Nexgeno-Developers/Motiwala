@@ -369,6 +369,70 @@ accumulated gold.
                         </div>
                     </div>
 
+                    <div class="accordion-item">
+                        <h2 class="accordion-header" id="headingSeven">
+                            <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse"
+                                data-bs-target="#collapseSeven" aria-expanded="false" aria-controls="collapseSeven">
+                                Can I cancel the plan mid-way?
+                            </button>
+                        </h2>
+                        <div id="collapseSeven" class="accordion-collapse collapse" aria-labelledby="headingSeven"
+                            data-bs-parent="#accordionExample">
+                            <div class="accordion-body">
+                                Yes, cancellation is possible at any time. However, if you cancel before completing all 12 installments,
+                                you will not be eligible for the 0% making charges benefit on your accumulated gold at the time of
+                                jewellery purchase.
+                            </div>
+                        </div>
+                    </div>
+                    <div class="accordion-item">
+                        <h2 class="accordion-header" id="headingEight">
+                            <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse"
+                                data-bs-target="#collapseEight" aria-expanded="false" aria-controls="collapseEight">
+                                What is the payment period for enrollment?
+                            </button>
+                        </h2>
+                        <div id="collapseEight" class="accordion-collapse collapse" aria-labelledby="headingEight"
+                            data-bs-parent="#accordionExample">
+                            <div class="accordion-body">
+                                The enrollment payment must be completed within 3 to 5 days from the date of enrollment as a
+                                grace period.
+                            </div>
+                        </div>
+                    </div>
+                    <div class="accordion-item">
+                        <h2 class="accordion-header" id="headingNine">
+                            <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse"
+                                data-bs-target="#collapseNine" aria-expanded="false" aria-controls="collapseNine">
+                                How can I pay my installments?
+                            </button>
+                        </h2>
+                        <div id="collapseNine" class="accordion-collapse collapse" aria-labelledby="headingNine"
+                            data-bs-parent="#accordionExample">
+                            <div class="accordion-body">
+                                Payments are flexible — UPI, Credit card, Debit card, or online banking via Standing Instruction (SI),
+                                Net-banking, and NEFT. You can also enroll and manage your account online at
+                                <a href="https://treasure.motiwalajewels.in" target="_blank" rel="noopener noreferrer">treasure.motiwalajewels.in</a>.
+                            </div>
+                        </div>
+                    </div>
+                    <div class="accordion-item">
+                        <h2 class="accordion-header" id="headingTen">
+                            <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse"
+                                data-bs-target="#collapseTen" aria-expanded="false" aria-controls="collapseTen">
+                                When can I redeem my accumulated gold?
+                            </button>
+                        </h2>
+                        <div id="collapseTen" class="accordion-collapse collapse" aria-labelledby="headingTen"
+                            data-bs-parent="#accordionExample">
+                            <div class="accordion-body">
+                                You must redeem your total accumulated gold Jewellery within 400 days from your plan start date to
+                                avail of the 0% making charges benefit. The gold rate applicable will be the rate on the date of each
+                                individual monthly payment.
+                            </div>
+                        </div>
+                    </div>
+
                     </div>
                 </div>
             </section>
