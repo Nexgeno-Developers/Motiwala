@@ -362,34 +362,26 @@
                         <div class="accordion-item">
                             <h2 class="accordion-header" id="headingOne">
                                 <button class="accordion-button" type="button" data-bs-toggle="collapse"
-                                    data-bs-target="#collapseOne" aria-expanded="true" aria-controls="collapseOne"> Where
-                                    can
-                                    I buy ? </button>
+                                    data-bs-target="#collapseOne" aria-expanded="true" aria-controls="collapseOne"> Where can I buy jewellery? </button>
                             </h2>
                             <div id="collapseOne" class="accordion-collapse collapse show" aria-labelledby="headingOne"
                                 data-bs-parent="#accordionExample">
                                 <div class="accordion-body">
-                                    You can find our exquisite collection of jewellery at our Store In Byculla Mumbai
-                                    Maharashtra.
-                                    Additionally, you can explore our wide range of designs and make purchases conveniently
-                                    through our whatsapp from the comfort of your own home.
+                                Visit our showroom at Shop No. 3, Fortune Tower, 337, Sir J J Road, Byculla, Mumbai – 400 008,
+                                Maharashtra. You can also browse and purchase conveniently via WhatsApp and also Website.
                                 </div>
                             </div>
                         </div>
                         <div class="accordion-item">
                             <h2 class="accordion-header" id="headingTwo">
                                 <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse"
-                                    data-bs-target="#collapseTwo" aria-expanded="false" aria-controls="collapseTwo"> What
-                                    can
-                                    I buy ? </button>
+                                    data-bs-target="#collapseTwo" aria-expanded="false" aria-controls="collapseTwo"> What types of jewellery can I buy? </button>
                             </h2>
                             <div id="collapseTwo" class="accordion-collapse collapse" aria-labelledby="headingTwo"
                                 data-bs-parent="#accordionExample">
                                 <div class="accordion-body">
-                                    Discover a stunning array of options including Earrings, Necklaces, Ring, Bracelets,
-                                    Bangle,precious stones, and more crafted with precision and elegance to suit every
-                                    occasion. Explore our diverse collections, from classic designs to contemporary styles,
-                                    ensuring there's something special for everyone's taste and preferences.
+                                Discover a stunning collection of Gold and Diamond Jewellery, earing, necklaces, rings,
+bracelets, bangles, and precious stones — crafted with elegance for every occasion, from classic to contemporary styles.
                                 </div>
                             </div>
                         </div>
@@ -403,11 +395,9 @@
                             <div id="collapseThree" class="accordion-collapse collapse" aria-labelledby="headingThree"
                                 data-bs-parent="#accordionExample">
                                 <div class="accordion-body">
-                                    Enjoy ultimate flexibility with our plan—redeem and purchase before the 11-month period
-                                    ends.
-                                    Find your perfect piece early? Redeem your plan for a convenient purchase anytime.
-                                    Experience satisfaction with the freedom to acquire your favorite jewelry whenever
-                                    you're ready.
+                                You may redeem and purchase once you have completed at least 6 monthly installments AND 180
+days have passed from your enrollment date. Please note: early redemption is not eligible for the Special
+Discount for Purchase Jewellery.
                                 </div>
                             </div>
                         </div>
@@ -421,9 +411,10 @@
                         <div id="collapseFour" class="accordion-collapse collapse" aria-labelledby="headingFour"
                             data-bs-parent="#accordionExample">
                             <div class="accordion-body">
-                                Complete 11 monthly payments to qualify for our exclusive discount offer. 
-                                Your dedication to our Golden Treasurer program will be rewarded with special savings on your purchase. 
-                                Enjoy the benefits of your commitment with this fantastic discount opportunity!
+                               
+                                After completing 11 monthly installments (365 days from enrollment), your 12th installment is
+absolutely FREE! The special discount — equal to 100% of your first installment value — is applied at
+the time of jewellery purchase in the 13th month.
                             </div>
                         </div>
                     </div>
@@ -431,16 +422,14 @@
                         <h2 class="accordion-header" id="headingFive">
                             <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse"
                                 data-bs-target="#collapseFive" aria-expanded="false" aria-controls="collapseFive">
-                                What other benefits you get? </button>
+                                What other benefits does the Golden Treasure program offer? </button>
                         </h2>
                         <div id="collapseFive" class="accordion-collapse collapse" aria-labelledby="headingFive"
                             data-bs-parent="#accordionExample">
                             <div class="accordion-body">
-                                Our Golden Treasurer program offers more than just a discount.
-                                Experience personalized assistance from our dedicated team throughout your journey.
-                                Enjoy top-quality craftsmanship and excellent service standards with every piece.
-                                Our prompt responses to your queries ensure a seamless and satisfying shopping
-                                experience.
+                            Beyond the discount, you receive personalized assistance from our dedicated team, top-quality
+certified craftsmanship, transparent pricing with no hidden fees, and prompt responses to all your
+queries for a seamless shopping experience.
 
                             </div>
                         </div>
