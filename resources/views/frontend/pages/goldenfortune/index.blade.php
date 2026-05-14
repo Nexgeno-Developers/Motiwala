@@ -290,7 +290,7 @@
                             <div id="collapseOne" class="accordion-collapse collapse show" aria-labelledby="headingOne"
                                 data-bs-parent="#accordionExample">
                                 <div class="accordion-body">
-                                    A. Visit our showroom at Shop No. 3, Fortune Tower, 337, Sir J J Road, Byculla, Mumbai – 400 008,
+                                    Visit our showroom at Shop No. 3, Fortune Tower, 337, Sir J J Road, Byculla, Mumbai – 400 008,
 Maharashtra. You can also explore designs and purchase via WhatsApp and also Website
                                 </div>
                             </div>
@@ -303,7 +303,7 @@ Maharashtra. You can also explore designs and purchase via WhatsApp and also Web
                             <div id="collapseTwo" class="accordion-collapse collapse" aria-labelledby="headingTwo"
                                 data-bs-parent="#accordionExample">
                                 <div class="accordion-body">
-                                   A. Choose Gold and Diamond Jewellery, earrings, necklaces, rings, bracelets, bangles, precious
+                                   Choose Gold and Diamond Jewellery, earrings, necklaces, rings, bracelets, bangles, precious
 stones, and more — all crafted with precision and elegance to suit every occasion and style preference.
                                 </div>
                             </div>
@@ -318,7 +318,7 @@ stones, and more — all crafted with precision and elegance to suit every occas
                             <div id="collapseThree" class="accordion-collapse collapse" aria-labelledby="headingThree"
                                 data-bs-parent="#accordionExample">
                                 <div class="accordion-body">
-                                    A. Invest a minimum of ₹10,000 per month for 12 consecutive months. Each payment locks in 22Kt gold
+                                    Invest a minimum of ₹10,000 per month for 12 consecutive months. Each payment locks in 22Kt gold
 at that day&#39;s market rate. At maturity, redeem your total accumulated gold (within 400 days from start)
 with 0% making charges on accumulated gold Jewellery.
                                 </div>
@@ -334,7 +334,7 @@ with 0% making charges on accumulated gold Jewellery.
                         <div id="collapseFour" class="accordion-collapse collapse" aria-labelledby="headingFour"
                             data-bs-parent="#accordionExample">
                             <div class="accordion-body">
-                                 A. No. You can choose your monthly investment only in multiples of ₹1,000 during enrollment.
+                                 No. You can choose your monthly investment only in multiples of ₹1,000 during enrollment.
                             </div>
                         </div>
                     </div>
@@ -347,7 +347,7 @@ with 0% making charges on accumulated gold Jewellery.
                         <div id="collapseFive" class="accordion-collapse collapse" aria-labelledby="headingFive"
                             data-bs-parent="#accordionExample">
                             <div class="accordion-body">
-                               A. Absolutely no hidden charges. In fact, completing the full 12-month plan rewards you with 0% making
+                               Absolutely no hidden charges. In fact, completing the full 12-month plan rewards you with 0% making
 charges on all jewellery purchased using your accumulated gold — a significant saving.
                             </div>
                         </div>
@@ -362,7 +362,7 @@ charges on all jewellery purchased using your accumulated gold — a significant
                         <div id="collapseSix" class="accordion-collapse collapse" aria-labelledby="headingSix"
                             data-bs-parent="#accordionExample">
                             <div class="accordion-body">
-                              A. No worries! If a payment is missed, gold will not be accumulated for that particular month. You can
+                              No worries! If a payment is missed, gold will not be accumulated for that particular month. You can
 resume contributions anytime and continue your plan. However, missed months will reduce your total
 accumulated gold.
                             </div>
