@@ -13,6 +13,32 @@ class SmsController extends Controller
     private const SMS_GATEWAY_TIMEOUT_SECONDS = 20;
     private const SMS_GATEWAY_CONNECT_TIMEOUT_SECONDS = 10;
 
+    private function cronLogger(string $cronName)
+    {
+        $directory = storage_path('logs');
+
+        if (!is_dir($directory)) {
+            mkdir($directory, 0755, true);
+        }
+
+        return Log::build([
+            'driver' => 'single',
+            'path' => $directory . '/' . $cronName . '-' . Carbon::now()->format('Y-m-d') . '.log',
+        ]);
+    }
+
+    private function logCronEvent(string $cronName, string $level, string $message, array $context = []): void
+    {
+        $context['logged_at'] = Carbon::now()->toDateTimeString();
+        $this->cronLogger($cronName)->log($level, $message, $context);
+    }
+
+    private function appendCronError(array &$errors, string $cronName, string $message, array $context = []): void
+    {
+        $errors[] = $message;
+        $this->logCronEvent($cronName, 'error', $message, $context);
+    }
+
     public function smsgatewayhub_registration_otp($phone, $otp)
     {
         $msg = rawurlencode("Your verification code is $otp. This code is valid for 2 minutes. Please do not share this code with anyone. Motiwala Jewels");
@@ -292,70 +318,133 @@ class SmsController extends Controller
 
 public function incomplete_registration_msg()
 {
-    // Get the current date and time
+    $cronName = 'incomplete_registration_msg';
     $currentDateTime = Carbon::now()->format('Y-m-d H');
+    $processedCount = 0;
+    $matchedCount = 0;
+    $emailSent = 0;
+    $watiSent = 0;
+    $errors = [];
+
     echo $currentDateTime;
     echo "<pre>";
 
-    DB::table('users')
-        ->select([
-            'id',
-            'fullname',
-            'email',
-            'phone',
-            'updated_at'
-        ])
-        ->whereNull('status')
-        ->whereNotNull('email')
-        ->whereNotNull('phone')
-        ->where('role_id', 0)
-        ->orderBy('id', 'desc')
-        ->chunk(5, function ($users) use ($currentDateTime) {
-            foreach ($users as $user) {
+    $this->logCronEvent($cronName, 'info', 'Cron execution started', [
+        'current_hour' => $currentDateTime,
+    ]);
 
-                // 2 hours before the current time
-                $after2Hr = Carbon::now()->subHours(2)->format('Y-m-d H');
-                // echo $after2Hr;
-                // echo "<pre>";
-                // echo Carbon::parse($user->updated_at)->format('Y-m-d H');
-                // echo "<pre>";
-                // echo $user->id;
-                // echo "<pre>";
+    try {
+        DB::table('users')
+            ->select([
+                'id',
+                'fullname',
+                'email',
+                'phone',
+                'updated_at'
+            ])
+            ->whereNull('status')
+            ->whereNotNull('email')
+            ->whereNotNull('phone')
+            ->where('role_id', 0)
+            ->orderBy('id', 'desc')
+            ->chunk(5, function ($users) use ($cronName, &$processedCount, &$matchedCount, &$emailSent, &$watiSent, &$errors) {
+                foreach ($users as $user) {
+                    $processedCount++;
 
-                if ($after2Hr == Carbon::parse($user->updated_at)->addHours(2)->format('Y-m-d H')) {
-                    echo "2 hours after: " . $user->email . ' ' . $user->id;
-                    echo "<pre>";
+                    try {
+                        $userUpdatedAt = Carbon::parse($user->updated_at);
+                        $after2Hr = Carbon::now()->subHours(2)->format('Y-m-d H');
 
+                        if ($after2Hr == $userUpdatedAt->copy()->addHours(2)->format('Y-m-d H')) {
+                            $matchedCount++;
+                            echo "2 hours after: " . $user->email . ' ' . $user->id;
+                            echo "<pre>";
 
-                    $this->email_registration_not_completed($user->fullname, $user->email);
-                    $this->wati_incomplete_registration($user->phone, $user->fullname);
-                }
+                            $this->email_registration_not_completed($user->fullname, $user->email);
+                            $emailSent++;
 
-                // 1 day before the current time
-                $after1Day = Carbon::now()->subDay(1)->format('Y-m-d H');
-                if ($after1Day == Carbon::parse($user->updated_at)->format('Y-m-d H')) {
-                    echo "After 1 day reminder: " . $user->email . ' ' . $user->id;
-                    echo "<pre>";
+                            $this->wati_incomplete_registration($user->phone, $user->fullname);
+                            $watiSent++;
 
-                    $this->email_registration_not_completed($user->fullname, $user->email);
-                    $this->wati_incomplete_registration($user->phone, $user->fullname);
-                }
+                            $this->logCronEvent($cronName, 'info', 'Reminder sent for incomplete registration after 2 hours', [
+                                'user_id' => $user->id,
+                                'email' => $user->email,
+                                'phone' => $user->phone,
+                                'updated_at' => $userUpdatedAt->toDateTimeString(),
+                                'trigger' => '2_hours',
+                            ]);
+                        }
 
+                        $after1Day = Carbon::now()->subDay()->format('Y-m-d H');
+                        if ($after1Day == $userUpdatedAt->format('Y-m-d H')) {
+                            $matchedCount++;
+                            echo "After 1 day reminder: " . $user->email . ' ' . $user->id;
+                            echo "<pre>";
 
-                for ($i = 2; $i <= 6; $i++) {
-                    $afterXDay = Carbon::now()->subDays($i)->format('Y-m-d H');
-                    if ($afterXDay == Carbon::parse($user->updated_at)->format('Y-m-d H')) {
-                        echo "After {$i} day(s) reminder: " . $user->email . ' ' . $user->id;
-                        echo "<pre>";
-                
-                        $this->email_registration_not_completed($user->fullname, $user->email);
-                        $this->wati_incomplete_registration($user->phone, $user->fullname);
+                            $this->email_registration_not_completed($user->fullname, $user->email);
+                            $emailSent++;
+
+                            $this->wati_incomplete_registration($user->phone, $user->fullname);
+                            $watiSent++;
+
+                            $this->logCronEvent($cronName, 'info', 'Reminder sent for incomplete registration after 1 day', [
+                                'user_id' => $user->id,
+                                'email' => $user->email,
+                                'phone' => $user->phone,
+                                'updated_at' => $userUpdatedAt->toDateTimeString(),
+                                'trigger' => '1_day',
+                            ]);
+                        }
+
+                        for ($i = 2; $i <= 6; $i++) {
+                            $afterXDay = Carbon::now()->subDays($i)->format('Y-m-d H');
+                            if ($afterXDay == $userUpdatedAt->format('Y-m-d H')) {
+                                $matchedCount++;
+                                echo "After {$i} day(s) reminder: " . $user->email . ' ' . $user->id;
+                                echo "<pre>";
+
+                                $this->email_registration_not_completed($user->fullname, $user->email);
+                                $emailSent++;
+
+                                $this->wati_incomplete_registration($user->phone, $user->fullname);
+                                $watiSent++;
+
+                                $this->logCronEvent($cronName, 'info', "Reminder sent for incomplete registration after {$i} days", [
+                                    'user_id' => $user->id,
+                                    'email' => $user->email,
+                                    'phone' => $user->phone,
+                                    'updated_at' => $userUpdatedAt->toDateTimeString(),
+                                    'trigger' => $i . '_days',
+                                ]);
+                            }
+                        }
+                    } catch (\Throwable $exception) {
+                        $this->appendCronError($errors, $cronName, "Failed processing incomplete registration for user ID {$user->id}: {$exception->getMessage()}", [
+                            'user_id' => $user->id,
+                            'email' => $user->email,
+                            'phone' => $user->phone,
+                        ]);
                     }
                 }
+            });
+    } catch (\Throwable $exception) {
+        $this->appendCronError($errors, $cronName, 'Cron execution failed before completion: ' . $exception->getMessage(), [
+            'trace' => $exception->getTraceAsString(),
+        ]);
+    }
 
+    $summary = [
+        'status' => count($errors) > 0 ? 'completed_with_errors' : 'completed',
+        'date' => Carbon::now()->format('Y-m-d H:i:s'),
+        'processed' => $processedCount,
+        'matched' => $matchedCount,
+        'email_sent' => $emailSent,
+        'wati_sent' => $watiSent,
+        'errors' => $errors,
+    ];
 
-            }
-        });
+    $this->logCronEvent($cronName, count($errors) > 0 ? 'warning' : 'info', 'Cron execution finished', $summary);
+
 }
 
 
@@ -363,98 +452,217 @@ public function incomplete_registration_msg()
 
 
     public function due_msg(){
+        $cronName = 'due_msg';
 
         $currentDate = Carbon::now()->format('Y-m-d');
+        $processedCount = 0;
+        $matchedCount = 0;
+        $emailSent = 0;
+        $watiSent = 0;
+        $errors = [];
         echo $currentDate;
         echo "<pre>";
 
-        DB::table('redemption_items')
-            ->select([
-                'redemption_items.id',
-                'redemption_items.due_date_start as due_start',
-                'redemption_items.due_date_end as due_end',
-                'redemption_items.status as due_status',
-                'redemption_items.redemption_id as redem_id',
-                'redemption_items.installment_amount as installment_amount',
-                'redemption_items.installment_no as installment_no',
-                'redemptions.user_id as user_id',
-                'redemptions.status as status',
-                'redemptions.plan_id as plan_id',
-                'users.fullname',
-                'users.email',
-                'users.phone',
-                'plans.name as plan_name'
-            ])
-            ->join('redemptions', 'redemption_items.redemption_id', '=', 'redemptions.id')
-            ->join('users', 'redemptions.user_id', '=', 'users.id')
-            ->join('plans', 'redemptions.plan_id', '=', 'plans.id')
-            ->where('redemption_items.status', 'pending')
-            ->where('redemptions.status', '!=', 0)
-            ->orderBy('redemption_items.id')
-            ->chunk(5, function ($info) use ($currentDate) {
-                foreach ($info as $row) {
-                    $dueStart = Carbon::parse($row->due_start);
-                    $dueEnd = Carbon::parse($row->due_end);
+        $this->logCronEvent($cronName, 'info', 'Cron execution started', [
+            'current_date' => $currentDate,
+        ]);
 
+        try {
+            DB::table('redemption_items')
+                ->select([
+                    'redemption_items.id',
+                    'redemption_items.due_date_start as due_start',
+                    'redemption_items.due_date_end as due_end',
+                    'redemption_items.status as due_status',
+                    'redemption_items.redemption_id as redem_id',
+                    'redemption_items.installment_amount as installment_amount',
+                    'redemption_items.installment_no as installment_no',
+                    'redemptions.user_id as user_id',
+                    'redemptions.status as status',
+                    'redemptions.plan_id as plan_id',
+                    'users.fullname',
+                    'users.email',
+                    'users.phone',
+                    'plans.name as plan_name'
+                ])
+                ->join('redemptions', 'redemption_items.redemption_id', '=', 'redemptions.id')
+                ->join('users', 'redemptions.user_id', '=', 'users.id')
+                ->join('plans', 'redemptions.plan_id', '=', 'plans.id')
+                ->where('redemption_items.status', 'pending')
+                ->where('redemptions.status', '!=', 0)
+                ->orderBy('redemption_items.id')
+                ->chunk(5, function ($info) use ($cronName, $currentDate, &$processedCount, &$matchedCount, &$emailSent, &$watiSent, &$errors) {
+                    foreach ($info as $row) {
+                        $processedCount++;
 
-                    // 15 days before due date start
-                    $before15Days = $dueStart->copy()->subDays(15)->format('Y-m-d');
-                    if ($currentDate == $before15Days) {
-                        echo "15 days reminder: " . $row->email . ' ' . $row->id;
-                        echo "<pre>";
-                        $days = 15;
-                        $this->email_before_Days($row->email, $row->installment_no, $row->plan_name, $row->fullname, $dueStart, $days, $row->installment_amount);
+                        try {
+                            $dueStart = Carbon::parse($row->due_start);
+                            $dueEnd = Carbon::parse($row->due_end);
 
-                        $this->wati_due_reminder($row->phone, $row->fullname, $row->installment_no, $row->plan_name, $row->installment_amount, $dueStart);
+                            $before15Days = $dueStart->copy()->subDays(15)->format('Y-m-d');
+                            if ($currentDate == $before15Days) {
+                                $matchedCount++;
+                                echo "15 days reminder: " . $row->email . ' ' . $row->id;
+                                echo "<pre>";
+                                $days = 15;
+
+                                $this->email_before_Days($row->email, $row->installment_no, $row->plan_name, $row->fullname, $dueStart, $days, $row->installment_amount);
+                                
+                                $emailSent++;
+
+                                $this->wati_due_reminder($row->phone, $row->fullname, $row->installment_no, $row->plan_name, $row->installment_amount, $dueStart);
+
+                                $watiSent++;
+
+                                $this->logCronEvent($cronName, 'info', '15 days due reminder sent', [
+                                    'redemption_item_id' => $row->id,
+                                    'redemption_id' => $row->redem_id,
+                                    'user_id' => $row->user_id,
+                                    'email' => $row->email,
+                                    'phone' => $row->phone,
+                                    'installment_no' => $row->installment_no,
+                                    'due_start' => $dueStart->toDateString(),
+                                    'due_end' => $dueEnd->toDateString(),
+                                ]);
+                            }
+
+                            $before7Days = $dueStart->copy()->subDays(7)->format('Y-m-d');
+                            if ($currentDate == $before7Days) {
+                                $matchedCount++;
+                                echo "7 days reminder: " . $row->email . ' ' . $row->id;
+                                echo "<pre>";
+                                $days = 7;
+
+                                $this->email_before_Days($row->email, $row->installment_no, $row->plan_name, $row->fullname, $dueStart, $days, $row->installment_amount);
+
+                                $emailSent++;
+
+                                $this->wati_due_reminder($row->phone, $row->fullname, $row->installment_no, $row->plan_name, $row->installment_amount, $dueStart);
+
+                                $watiSent++;
+
+                                $this->logCronEvent($cronName, 'info', '7 days due reminder sent', [
+                                    'redemption_item_id' => $row->id,
+                                    'redemption_id' => $row->redem_id,
+                                    'user_id' => $row->user_id,
+                                    'email' => $row->email,
+                                    'phone' => $row->phone,
+                                    'installment_no' => $row->installment_no,
+                                    'due_start' => $dueStart->toDateString(),
+                                    'due_end' => $dueEnd->toDateString(),
+                                ]);
+                            }
+
+                            $before3Days = $dueStart->copy()->subDays(3)->format('Y-m-d');
+                            if ($currentDate == $before3Days) {
+                                $matchedCount++;
+                                echo "3 days reminder: " . $row->email . ' ' . $row->id;
+                                echo "<pre>";
+                                $days = 3;
+
+                                $this->email_before_Days($row->email, $row->installment_no, $row->plan_name, $row->fullname, $dueStart, $days, $row->installment_amount);
+
+                                $emailSent++;
+
+                                $this->wati_due_reminder($row->phone, $row->fullname, $row->installment_no, $row->plan_name, $row->installment_amount, $dueStart);
+
+                                $watiSent++;
+
+                                $this->logCronEvent($cronName, 'info', '3 days due reminder sent', [
+                                    'redemption_item_id' => $row->id,
+                                    'redemption_id' => $row->redem_id,
+                                    'user_id' => $row->user_id,
+                                    'email' => $row->email,
+                                    'phone' => $row->phone,
+                                    'installment_no' => $row->installment_no,
+                                    'due_start' => $dueStart->toDateString(),
+                                    'due_end' => $dueEnd->toDateString(),
+                                ]);
+                            }
+
+                            if (Carbon::parse($currentDate)->between($dueStart, $dueEnd)) {
+                                $matchedCount++;
+                                echo "Due between start and end: " . $row->email . ' ' . $row->id;
+                                echo "<pre>";
+                                $days = 'same_day';
+                                $due_date_end = $dueEnd;
+
+                                $this->email_before_Days($row->email, $row->installment_no, $row->plan_name, $row->fullname, $dueStart, $days, $row->installment_amount, $due_date_end);
+
+                                $emailSent++;
+
+                                $this->wati_due_reminder($row->phone, $row->fullname, $row->installment_no, $row->plan_name, $row->installment_amount, $due_date_end);
+
+                                $watiSent++;
+
+                                $this->logCronEvent($cronName, 'info', 'Same day due reminder sent', [
+                                    'redemption_item_id' => $row->id,
+                                    'redemption_id' => $row->redem_id,
+                                    'user_id' => $row->user_id,
+                                    'email' => $row->email,
+                                    'phone' => $row->phone,
+                                    'installment_no' => $row->installment_no,
+                                    'due_start' => $dueStart->toDateString(),
+                                    'due_end' => $dueEnd->toDateString(),
+                                ]);
+                            }
+
+                            $afterDueEnd = $dueEnd->copy()->addDay()->format('Y-m-d');
+                            if ($currentDate == $afterDueEnd) {
+                                $matchedCount++;
+                                echo "1 day after due end: " . $row->email . ' ' . $row->id;
+                                echo "<pre>";
+                                $days = 'passed';
+                                $due_date_end = $dueEnd;
+
+                                $this->email_before_Days($row->email, $row->installment_no, $row->plan_name, $row->fullname, $dueStart, $days, $row->installment_amount, $due_date_end);
+
+                                $emailSent++;
+
+                                $this->wati_over_due($row->phone, $row->fullname, $row->installment_no, $row->plan_name, $row->installment_amount, $due_date_end);
+
+                                $watiSent++;
+
+                                $this->logCronEvent($cronName, 'info', 'Overdue reminder sent after due end', [
+                                    'redemption_item_id' => $row->id,
+                                    'redemption_id' => $row->redem_id,
+                                    'user_id' => $row->user_id,
+                                    'email' => $row->email,
+                                    'phone' => $row->phone,
+                                    'installment_no' => $row->installment_no,
+                                    'due_start' => $dueStart->toDateString(),
+                                    'due_end' => $dueEnd->toDateString(),
+                                ]);
+                            }
+                        } catch (\Throwable $exception) {
+                            $this->appendCronError($errors, $cronName, "Failed processing due reminder for redemption item ID {$row->id}: {$exception->getMessage()}", [
+                                'redemption_item_id' => $row->id,
+                                'redemption_id' => $row->redem_id,
+                                'user_id' => $row->user_id,
+                                'email' => $row->email,
+                                'phone' => $row->phone,
+                            ]);
+                        }
                     }
+                });
+        } catch (\Throwable $exception) {
+            $this->appendCronError($errors, $cronName, 'Cron execution failed before completion: ' . $exception->getMessage(), [
+                'trace' => $exception->getTraceAsString(),
+            ]);
+        }
 
-                    // 7 days before due date start
-                    $before7Days = $dueStart->copy()->subDays(7)->format('Y-m-d');
-                    if ($currentDate == $before7Days) {
-                        echo "7 days reminder: " . $row->email . ' ' . $row->id;
-                        echo "<pre>";
-                        $days = 7;
-                        $this->email_before_Days($row->email, $row->installment_no, $row->plan_name, $row->fullname, $dueStart, $days, $row->installment_amount);
+        $summary = [
+            'status' => count($errors) > 0 ? 'completed_with_errors' : 'completed',
+            'date' => Carbon::now()->format('Y-m-d H:i:s'),
+            'processed' => $processedCount,
+            'matched' => $matchedCount,
+            'email_sent' => $emailSent,
+            'wati_sent' => $watiSent,
+            'errors' => $errors,
+        ];
 
-                        $this->wati_due_reminder($row->phone, $row->fullname, $row->installment_no, $row->plan_name, $row->installment_amount, $dueStart);
-                    }
+        $this->logCronEvent($cronName, count($errors) > 0 ? 'warning' : 'info', 'Cron execution finished', $summary);
 
-                    // 3 days before due date start
-                    $before3Days = $dueStart->copy()->subDays(3)->format('Y-m-d');
-                    if ($currentDate == $before3Days) {
-                        echo "3 days reminder: " . $row->email . ' ' . $row->id;
-                        echo "<pre>";
-                        $days = 3;
-                        $this->email_before_Days($row->email, $row->installment_no, $row->plan_name, $row->fullname, $dueStart, $days, $row->installment_amount);
-
-                        $this->wati_due_reminder($row->phone, $row->fullname, $row->installment_no, $row->plan_name, $row->installment_amount, $dueStart);
-                    }
-
-                    // Between due date start and end
-                    if (Carbon::parse($currentDate)->between($dueStart, $dueEnd)) {
-                        echo "Due between start and end: " . $row->email . ' ' . $row->id;
-                        echo "<pre>";
-                        $days = 'same_day';
-                        $due_date_end = $dueEnd;
-                        $this->email_before_Days($row->email, $row->installment_no, $row->plan_name, $row->fullname, $dueStart, $days, $row->installment_amount, $due_date_end);
-
-                        $this->wati_due_reminder($row->phone, $row->fullname, $row->installment_no, $row->plan_name, $row->installment_amount, $due_date_end);
-                    }
-
-                    // 1 day after due date end
-                    $afterDueEnd = $dueEnd->copy()->addDay()->format('Y-m-d');
-                    if ($currentDate == $afterDueEnd) {
-                        echo "1 day after due end: " . $row->email . ' ' . $row->id;
-                        echo "<pre>";
-                        $days = 'passed';
-                        $due_date_end = $dueEnd;
-
-                        $this->email_before_Days($row->email, $row->installment_no, $row->plan_name, $row->fullname, $dueStart, $days, $row->installment_amount, $due_date_end);
-
-                        $this->wati_over_due($row->phone, $row->fullname, $row->installment_no, $row->plan_name, $row->installment_amount, $due_date_end);
-                    }
-                }
-            });
     }
 
 
@@ -682,6 +890,7 @@ public function incomplete_registration_msg()
      */
     public function closed_plan_promotional_notifications()
     {
+        $cronName = 'closed_plan_promotional_notifications';
         $today = Carbon::now();
         $oneMonthAgo = Carbon::now()->subDays(30);
         
@@ -690,91 +899,119 @@ public function incomplete_registration_msg()
         $smsSent = 0;
         $watiSent = 0;
         $errors = [];
+
+        $this->logCronEvent($cronName, 'info', 'Cron execution started', [
+            'today' => $today->toDateString(),
+            'window_start' => $oneMonthAgo->toDateString(),
+            'window_end' => $today->toDateString(),
+        ]);
         
-        // Only query plans closed within the last month (from today to 30 days ago)
-        // This ensures we only process recent closed plans, not all historical data
-        DB::table('redemptions')
-            ->select([
-                'redemptions.id',
-                'redemptions.user_id',
-                'redemptions.plan_id',
-                'redemptions.closing_date',
-                'users.fullname',
-                'users.email',
-                'users.phone',
-                'plans.name as plan_name'
-            ])
-            ->join('users', 'redemptions.user_id', '=', 'users.id')
-            ->leftJoin('plans', 'redemptions.plan_id', '=', 'plans.id')
-            ->where('redemptions.status', 0) // Closed plans only
-            ->whereNotNull('redemptions.closing_date')
-            ->whereBetween('redemptions.closing_date', [$oneMonthAgo->format('Y-m-d'), $today->format('Y-m-d')])
-            ->where(function ($query) {
-                // Must have at least email or phone
-                $query->whereNotNull('users.email')
-                      ->orWhereNotNull('users.phone');
-            })
-            ->orderBy('redemptions.id')
-            ->chunk(50, function ($redemptions) use ($today, &$processedCount, &$emailSent, &$smsSent, &$watiSent, &$errors) {
-                foreach ($redemptions as $redemption) {
-                    try {
-                        $closingDate = Carbon::parse($redemption->closing_date);
-                        $daysSinceClosing = $closingDate->diffInDays($today);
-                        
-                        // Only send notifications on exact 15th or 30th day
-                        // Since cron runs daily, this ensures each notification is sent only once
-                        if ($daysSinceClosing != 15 && $daysSinceClosing != 30) {
-                            var_dump("Skipping redemption ID {$redemption->id} - closed {$daysSinceClosing} days ago");
-                            continue;
-                        }
-                        
-                        $processedCount++;
-                        $promotionType = $daysSinceClosing == 15 ? '15days' : '30days';
-                        $planName = $redemption->plan_name ?? 'Your Plan';
-                        $customerName = $redemption->fullname ?? 'Customer';
-
-                        // Send email if available
-                        if (!empty($redemption->email)) {
-                            $this->email_promote_new_plan(
-                                $redemption->email,
-                                $customerName,
-                                $planName,
-                                $daysSinceClosing,
-                                $promotionType
-                            );
-                            $emailSent++;
-                        }
-
-                        // Send SMS and WATI if phone available
-                        if (!empty($redemption->phone)) {
-                            // $this->smsgatewayhub_promote_new_plan(
-                            //     $redemption->phone,
-                            //     $customerName,
-                            //     $planName,
-                            //     $promotionType
-                            // );
-                            // $smsSent++;
+        try {
+            DB::table('redemptions')
+                ->select([
+                    'redemptions.id',
+                    'redemptions.user_id',
+                    'redemptions.plan_id',
+                    'redemptions.closing_date',
+                    'users.fullname',
+                    'users.email',
+                    'users.phone',
+                    'plans.name as plan_name'
+                ])
+                ->join('users', 'redemptions.user_id', '=', 'users.id')
+                ->leftJoin('plans', 'redemptions.plan_id', '=', 'plans.id')
+                ->where('redemptions.status', 0)
+                ->whereNotNull('redemptions.closing_date')
+                ->whereBetween('redemptions.closing_date', [$oneMonthAgo->format('Y-m-d'), $today->format('Y-m-d')])
+                ->where(function ($query) {
+                    $query->whereNotNull('users.email')
+                          ->orWhereNotNull('users.phone');
+                })
+                ->orderBy('redemptions.id')
+                ->chunk(50, function ($redemptions) use ($cronName, $today, &$processedCount, &$emailSent, &$smsSent, &$watiSent, &$errors) {
+                    foreach ($redemptions as $redemption) {
+                        try {
+                            $closingDate = Carbon::parse($redemption->closing_date);
+                            $daysSinceClosing = $closingDate->diffInDays($today);
                             
-                            // $this->wati_promote_new_plan(
-                            //     $redemption->phone,
-                            //     $customerName,
-                            //     $planName,
-                            //     $promotionType
-                            // );
-                            // $watiSent++;
-                        }
+                            if ($daysSinceClosing != 15 && $daysSinceClosing != 30) {
+                                $this->logCronEvent($cronName, 'info', 'Skipping closed plan promotion because trigger day does not match', [
+                                    'redemption_id' => $redemption->id,
+                                    'user_id' => $redemption->user_id,
+                                    'closing_date' => $closingDate->toDateString(),
+                                    'days_since_closing' => $daysSinceClosing,
+                                ]);
+                                continue;
+                            }
+                            
+                            $processedCount++;
+                            $promotionType = $daysSinceClosing == 15 ? '15days' : '30days';
+                            $planName = $redemption->plan_name ?? 'Your Plan';
+                            $customerName = $redemption->fullname ?? 'Customer';
 
-                    } catch (\Exception $e) {
-                        // Log error but continue processing other records
-                        $errors[] = "Error processing redemption ID {$redemption->id}: " . $e->getMessage();
-                        continue;
+                            if (!empty($redemption->email)) {
+                                $this->email_promote_new_plan(
+                                    $redemption->email,
+                                    $customerName,
+                                    $planName,
+                                    $daysSinceClosing,
+                                    $promotionType
+                                );
+                                $emailSent++;
+                            }
+
+                            if (!empty($redemption->phone)) {
+                                // $this->smsgatewayhub_promote_new_plan(
+                                //     $redemption->phone,
+                                //     $customerName,
+                                //     $planName,
+                                //     $promotionType
+                                // );
+                                // $smsSent++;
+                                
+                                // $this->wati_promote_new_plan(
+                                //     $redemption->phone,
+                                //     $customerName,
+                                //     $planName,
+                                //     $promotionType
+                                // );
+                                // $watiSent++;
+                            }
+
+                            $this->logCronEvent($cronName, 'info', 'Closed plan promotional notification processed', [
+                                'redemption_id' => $redemption->id,
+                                'user_id' => $redemption->user_id,
+                                'plan_id' => $redemption->plan_id,
+                                'email' => $redemption->email,
+                                'phone' => $redemption->phone,
+                                'closing_date' => $closingDate->toDateString(),
+                                'days_since_closing' => $daysSinceClosing,
+                                'promotion_type' => $promotionType,
+                                'email_sent' => !empty($redemption->email),
+                                'sms_sent' => false,
+                                'wati_sent' => false,
+                            ]);
+
+                        } catch (\Throwable $exception) {
+                            $this->appendCronError($errors, $cronName, "Error processing redemption ID {$redemption->id}: {$exception->getMessage()}", [
+                                'redemption_id' => $redemption->id,
+                                'user_id' => $redemption->user_id,
+                                'plan_id' => $redemption->plan_id,
+                                'email' => $redemption->email,
+                                'phone' => $redemption->phone,
+                            ]);
+                        }
                     }
-                }
-            });
+                });
+        } catch (\Throwable $exception) {
+            $this->appendCronError($errors, $cronName, 'Cron execution failed before completion: ' . $exception->getMessage(), [
+                'trace' => $exception->getTraceAsString(),
+            ]);
+        }
         
         // Return summary for manual testing
         $result = [
-            'status' => 'completed',
+            'status' => count($errors) > 0 ? 'completed_with_errors' : 'completed',
             'date' => $today->format('Y-m-d H:i:s'),
             'processed' => $processedCount,
             'email_sent' => $emailSent,
@@ -782,6 +1019,8 @@ public function incomplete_registration_msg()
             'wati_sent' => $watiSent,
             'errors' => $errors
         ];
+
+        $this->logCronEvent($cronName, count($errors) > 0 ? 'warning' : 'info', 'Cron execution finished', $result);
         
         // If accessed via web route, return JSON response
         if (request()->wantsJson() || request()->is('cron_*')) {
@@ -862,6 +1101,7 @@ public function incomplete_registration_msg()
      */
     public function birthday_notifications()
     {
+        $cronName = 'birthday_notifications';
         $today = Carbon::now();
         $todayMonth = $today->format('m');
         $todayDay = $today->format('d');
@@ -871,16 +1111,25 @@ public function incomplete_registration_msg()
         $smsSent = 0;
         $watiSent = 0;
         $errors = [];
+
+        $this->logCronEvent($cronName, 'info', 'Cron execution started', [
+            'today' => $today->toDateString(),
+            'today_month' => $todayMonth,
+            'today_day' => $todayDay,
+        ]);
         
-        // Process birthdays
-        $this->processBirthdayNotifications($today, $todayMonth, $todayDay, $processedCount, $emailSent, $smsSent, $watiSent, $errors);
-        
-        // Process marriage anniversaries
-        $this->processAnniversaryNotifications($today, $todayMonth, $todayDay, $processedCount, $emailSent, $smsSent, $watiSent, $errors);
+        try {
+            $this->processBirthdayNotifications($today, $todayMonth, $todayDay, $processedCount, $emailSent, $smsSent, $watiSent, $errors);
+            $this->processAnniversaryNotifications($today, $todayMonth, $todayDay, $processedCount, $emailSent, $smsSent, $watiSent, $errors);
+        } catch (\Throwable $exception) {
+            $this->appendCronError($errors, $cronName, 'Cron execution failed before completion: ' . $exception->getMessage(), [
+                'trace' => $exception->getTraceAsString(),
+            ]);
+        }
         
         // Return summary for manual testing
         $result = [
-            'status' => 'completed',
+            'status' => count($errors) > 0 ? 'completed_with_errors' : 'completed',
             'date' => $today->format('Y-m-d H:i:s'),
             'processed' => $processedCount,
             'email_sent' => $emailSent,
@@ -888,6 +1137,8 @@ public function incomplete_registration_msg()
             'wati_sent' => $watiSent,
             'errors' => $errors
         ];
+
+        $this->logCronEvent($cronName, count($errors) > 0 ? 'warning' : 'info', 'Cron execution finished', $result);
         
         // If accessed via web route, return JSON response
         if (request()->wantsJson() || request()->is('cron_*')) {
@@ -909,6 +1160,8 @@ public function incomplete_registration_msg()
      */
     protected function processBirthdayNotifications($today, $todayMonth, $todayDay, &$processedCount, &$emailSent, &$smsSent, &$watiSent, &$errors)
     {
+        $cronName = 'birthday_notifications';
+
         DB::table('users')
             ->select([
                 'users.id',
@@ -920,12 +1173,9 @@ public function incomplete_registration_msg()
             ->join('userdetails', 'users.id', '=', 'userdetails.user_id')
             ->whereNotNull('userdetails.dob')
             ->where(function ($query) use ($todayMonth, $todayDay, $today) {
-                // Match month and day
                 $query->whereRaw("MONTH(userdetails.dob) = ?", [$todayMonth])
                       ->whereRaw("DAY(userdetails.dob) = ?", [$todayDay]);
                 
-                // Handle leap year birthdays (Feb 29) - if today is Feb 28 and not a leap year,
-                // also send to people born on Feb 29
                 if ($todayMonth == '02' && $todayDay == '28' && !$today->isLeapYear()) {
                     $query->orWhere(function ($q) {
                         $q->whereRaw("MONTH(userdetails.dob) = 02")
@@ -934,13 +1184,12 @@ public function incomplete_registration_msg()
                 }
             })
             ->where(function ($query) {
-                // Must have at least email or phone
                 $query->whereNotNull('users.email')
                       ->orWhereNotNull('users.phone');
             })
-            ->where('users.role_id', 0) // Only customers, not admins
+            ->where('users.role_id', 0)
             ->orderBy('users.id')
-            ->chunk(50, function ($users) use ($today, &$processedCount, &$emailSent, &$smsSent, &$watiSent, &$errors) {
+            ->chunk(50, function ($users) use ($cronName, $today, &$processedCount, &$emailSent, &$smsSent, &$watiSent, &$errors) {
                 foreach ($users as $user) {
                     try {
                         $dob = Carbon::parse($user->dob);
@@ -949,7 +1198,6 @@ public function incomplete_registration_msg()
                         
                         $processedCount++;
 
-                        // Send email if available
                         if (!empty($user->email)) {
                             $this->email_birthday_promotion(
                                 $user->email,
@@ -960,7 +1208,6 @@ public function incomplete_registration_msg()
                             $emailSent++;
                         }
 
-                        // Send SMS and WATI if phone available
                         if (!empty($user->phone)) {
                             // $this->smsgatewayhub_birthday_promotion(
                             //     $user->phone,
@@ -977,9 +1224,24 @@ public function incomplete_registration_msg()
                             // $watiSent++;
                         }
 
-                    } catch (\Exception $e) {
-                        $errors[] = "Error processing birthday for user ID {$user->id}: " . $e->getMessage();
-                        continue;
+                        $this->logCronEvent($cronName, 'info', 'Birthday notification processed', [
+                            'user_id' => $user->id,
+                            'email' => $user->email,
+                            'phone' => $user->phone,
+                            'dob' => $dob->toDateString(),
+                            'age' => $age,
+                            'email_sent' => !empty($user->email),
+                            'sms_sent' => false,
+                            'wati_sent' => false,
+                            'notification_type' => 'birthday',
+                        ]);
+
+                    } catch (\Throwable $exception) {
+                        $this->appendCronError($errors, $cronName, "Error processing birthday for user ID {$user->id}: {$exception->getMessage()}", [
+                            'user_id' => $user->id,
+                            'email' => $user->email,
+                            'phone' => $user->phone,
+                        ]);
                     }
                 }
             });
@@ -990,6 +1252,8 @@ public function incomplete_registration_msg()
      */
     protected function processAnniversaryNotifications($today, $todayMonth, $todayDay, &$processedCount, &$emailSent, &$smsSent, &$watiSent, &$errors)
     {
+        $cronName = 'birthday_notifications';
+
         DB::table('users')
             ->select([
                 'users.id',
@@ -1003,13 +1267,12 @@ public function incomplete_registration_msg()
             ->whereRaw("MONTH(userdetails.marriage_date) = ?", [$todayMonth])
             ->whereRaw("DAY(userdetails.marriage_date) = ?", [$todayDay])
             ->where(function ($query) {
-                // Must have at least email or phone
                 $query->whereNotNull('users.email')
                       ->orWhereNotNull('users.phone');
             })
-            ->where('users.role_id', 0) // Only customers, not admins
+            ->where('users.role_id', 0)
             ->orderBy('users.id')
-            ->chunk(50, function ($users) use ($today, &$processedCount, &$emailSent, &$smsSent, &$watiSent, &$errors) {
+            ->chunk(50, function ($users) use ($cronName, $today, &$processedCount, &$emailSent, &$smsSent, &$watiSent, &$errors) {
                 foreach ($users as $user) {
                     try {
                         $marriageDate = Carbon::parse($user->marriage_date);
@@ -1018,7 +1281,6 @@ public function incomplete_registration_msg()
                         
                         $processedCount++;
 
-                        // Send email if available
                         if (!empty($user->email)) {
                             $this->email_birthday_promotion(
                                 $user->email,
@@ -1029,7 +1291,6 @@ public function incomplete_registration_msg()
                             $emailSent++;
                         }
 
-                        // Send SMS and WATI if phone available
                         if (!empty($user->phone)) {
                             // $this->smsgatewayhub_birthday_promotion(
                             //     $user->phone,
@@ -1046,9 +1307,24 @@ public function incomplete_registration_msg()
                             // $watiSent++;
                         }
 
-                    } catch (\Exception $e) {
-                        $errors[] = "Error processing anniversary for user ID {$user->id}: " . $e->getMessage();
-                        continue;
+                        $this->logCronEvent($cronName, 'info', 'Anniversary notification processed', [
+                            'user_id' => $user->id,
+                            'email' => $user->email,
+                            'phone' => $user->phone,
+                            'marriage_date' => $marriageDate->toDateString(),
+                            'years_married' => $yearsMarried,
+                            'email_sent' => !empty($user->email),
+                            'sms_sent' => false,
+                            'wati_sent' => false,
+                            'notification_type' => 'anniversary',
+                        ]);
+
+                    } catch (\Throwable $exception) {
+                        $this->appendCronError($errors, $cronName, "Error processing anniversary for user ID {$user->id}: {$exception->getMessage()}", [
+                            'user_id' => $user->id,
+                            'email' => $user->email,
+                            'phone' => $user->phone,
+                        ]);
                     }
                 }
             });
