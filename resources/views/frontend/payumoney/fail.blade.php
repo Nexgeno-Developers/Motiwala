@@ -100,6 +100,7 @@
         header,
         footer,
         #bg_theme,
+        #userlogin_box1,
         .whatsappdesktop,
         .calltoaction {
             display: none !important;

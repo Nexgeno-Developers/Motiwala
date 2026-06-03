@@ -102,6 +102,7 @@
         header,
         footer,
         #bg_theme,
+        #userlogin_box1,
         .whatsappdesktop,
         .calltoaction {
             display: none !important;
@@ -251,12 +252,6 @@
                 element.classList.remove('col-md-9');
                 element.classList.add('col-md-12');
             });
-
-            const loginBox = document.getElementById('userlogin_box1');
-
-            if (loginBox) {
-                loginBox.style.display = 'none';
-            }
         });
 
     </script>
