@@ -3047,7 +3047,7 @@ class AccountController extends Controller
                 ], 200);
             }
 
-            $since = Carbon::now()->subDays(2);
+            $since = Carbon::now()->subHours(3);
             $maxRecords = (int) (env('PAYU_CRON_MAX_RECORDS', 200));
 
             $summary = [
