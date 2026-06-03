@@ -15,11 +15,11 @@
                         <div class="card border-0 shadow-sm rounded-4" id="payment_processing_card">
                             <div class="card-body p-4 p-md-5 text-center">
                                 <div class="payment-loader mx-auto mb-4" aria-hidden="true"></div>
-                                <h1 class="h3 mb-2">Checking Your Payment Status</h1>
-                                <p class="text-muted mb-2" id="payment_processing_message">
+                                <h1 class="payment-processing-title mb-2">Checking Your Payment Status</h1>
+                                <p class="text-muted mb-2 d-none" id="payment_processing_message">
                                     We are reconfirming your payment with the bank. This usually completes within 20 seconds.
                                 </p>
-                                <p class="small text-muted mb-4">
+                                <p class="payment-processing-note text-muted mb-4">
                                     Please keep this page open while we securely verify your transaction.
                                 </p>
 
@@ -110,6 +110,15 @@
         .payment-processing-page {
             min-height: 100vh;
         }
+        .payment-processing-title {
+            font-size: 1.15rem;
+            font-weight: 700;
+            line-height: 1.35;
+        }
+        .payment-processing-note {
+            font-size: 1rem;
+            line-height: 1.65;
+        }
         .payment-processing-shell {
             min-height: 100vh;
             display: flex;
@@ -131,6 +140,10 @@
         }
         @media (max-width: 575.98px) {
             .payment-processing-shell { padding: 20px 0; }
+            .payment-processing-title { font-size: 1rem; }
+            .payment-processing-note { font-size: 1rem; }
+            .card-body.p-4.p-md-5 { padding: 1.25rem !important; }
+            .fw-semibold, .payment-fail-txn, .alert, .btn, .bg-light p { font-size: 0.92rem; }
             .payment-fail-actions .btn { width: 100%; }
             .fail_image { width: 96px; }
         }
@@ -146,8 +159,7 @@
             var pollUrl = @json($pollUrl);
             var processingCard = document.getElementById('payment_processing_card');
             var failureCard = document.getElementById('payment_failure_card');
-            var processingMessage = document.getElementById('payment_processing_message');
-            var maxAttempts = 10;
+            var maxAttempts = 6;
             var attempt = 0;
 
             function showFailure() {
@@ -164,10 +176,6 @@
             } else {
                 var poll = function () {
                     attempt++;
-
-                    if (processingMessage) {
-                        processingMessage.textContent = 'Checking payment status with PayU. Attempt ' + attempt + ' of ' + maxAttempts + '.';
-                    }
 
                     fetch(pollUrl + '?txnid=' + encodeURIComponent(txnid) + '&flow=registration', {
                         method: 'GET',
