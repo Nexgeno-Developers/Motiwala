@@ -143,14 +143,6 @@
 @section('page.scripts')
     <script>
 
-        document.addEventListener('DOMContentLoaded', function () {
-            const element = document.querySelector('.min-vh-100.width80');
-
-            if (element) {
-                element.classList.remove('width80');
-            }
-        });
-
         (function () {
             var txnid = @json($transactionId);
             var pollUrl = @json($pollUrl);
@@ -244,5 +236,14 @@
                 setTimeout(function () { btn.textContent = 'Copy'; }, 1200);
             });
         })();
+
+        document.addEventListener('DOMContentLoaded', function () {
+            document.querySelectorAll('.min-vh-100').forEach(function (element) {
+                element.classList.remove('width80');
+                element.classList.remove('col-md-9');
+                element.classList.add('col-md-12');
+            });
+        });
+
     </script>
 @endsection
