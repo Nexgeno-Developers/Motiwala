@@ -1,4 +1,4 @@
-    <div class="col-6 dropdown userlogin_box d-md-none d-block">
+    <div id="userlogin_box1" class="col-6 dropdown userlogin_box d-md-none d-block">
     
         <div class="login_fa_bars">
             <button id="nav-bar-icon" onclick="openNav()">

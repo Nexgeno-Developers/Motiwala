@@ -252,11 +252,11 @@
                 element.classList.add('col-md-12');
             });
 
-            setTimeout(function () {
-                document.querySelectorAll('.userlogin_box').forEach(function (element) {
-                    element.style.display = 'none';
-                });
-            }, 2000); // 2000ms = 2 seconds delay
+            const loginBox = document.getElementById('userlogin_box1');
+
+            if (loginBox) {
+                loginBox.style.display = 'none';
+            }
         });
 
     </script>
