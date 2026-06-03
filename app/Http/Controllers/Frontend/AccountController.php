@@ -62,6 +62,154 @@ class AccountController extends Controller
         ]);
     }
 
+    private function getPayuSuccessRedirectUrl(string $flow, string $txnid): string
+    {
+        if ($flow === 'installment') {
+            return route('payumoney.success.installment', [
+                'txnid' => $txnid,
+                'status' => 'success',
+            ]);
+        }
+
+        return route('payumoney.success', [
+            'txnid' => $txnid,
+            'status' => 'success',
+        ]);
+    }
+
+    private function recoverPayuSuccessByTxnid(string $txnid): bool
+    {
+        $alreadyPaid = DB::table('transactions')
+            ->where('payment_id', $txnid)
+            ->where('payment_status', 'paid')
+            ->exists();
+
+        if ($alreadyPaid) {
+            return true;
+        }
+
+        try {
+            $verifyResponse = $this->verifyPayuPayment($txnid);
+        } catch (\Throwable $e) {
+            PaymentLog::exception('payu.recovery.verify_payment_failed', $e, [
+                'payment_id' => $txnid,
+            ]);
+
+            return false;
+        }
+
+        $details = $this->extractPayuTransactionDetails($verifyResponse, $txnid);
+        if (!$details) {
+            return false;
+        }
+
+        $status = strtolower((string) ($details['status'] ?? ''));
+        $unmappedStatus = strtolower((string) ($details['unmappedstatus'] ?? ''));
+        $isSuccess = $status === 'success' || $unmappedStatus === 'captured';
+
+        if (!$isSuccess) {
+            PaymentLog::info('payu.recovery.not_successful', [
+                'payment_id' => $txnid,
+                'status' => $status,
+                'unmappedstatus' => $unmappedStatus,
+            ]);
+
+            return false;
+        }
+
+        $udf1 = (string) ($details['udf1'] ?? '');
+        $udf2 = (string) ($details['udf2'] ?? '');
+        if ($udf2 === '') {
+            $udf2 = 'treasure';
+        }
+
+        $webhookPayload = array_merge([
+            'merchantTransactionId' => $txnid,
+            'udf1' => $udf1,
+            'udf2' => $udf2,
+        ], $details);
+
+        $webhookRequest = Request::create('/webhook_pum_success', 'POST', $webhookPayload);
+
+        try {
+            $result = $this->webhook_pum_success($webhookRequest);
+        } catch (\Throwable $e) {
+            PaymentLog::exception('payu.recovery.webhook_replay_failed', $e, [
+                'payment_id' => $txnid,
+            ]);
+
+            return false;
+        }
+
+        $recovered = $result === 'success' || DB::table('transactions')
+            ->where('payment_id', $txnid)
+            ->where('payment_status', 'paid')
+            ->exists();
+
+        PaymentLog::info('payu.recovery.completed', [
+            'payment_id' => $txnid,
+            'recovered' => $recovered,
+            'webhook_result' => $result,
+        ]);
+
+        return $recovered;
+    }
+
+    public function pollPayuPaymentStatus(Request $request)
+    {
+        $validated = $request->validate([
+            'txnid' => 'required|string|max:100',
+            'flow' => 'required|in:registration,installment',
+        ]);
+
+        $txnid = (string) $validated['txnid'];
+        $flow = (string) $validated['flow'];
+
+        $transaction = DB::table('transactions')
+            ->where('payment_id', $txnid)
+            ->where('payment_status', 'paid')
+            ->first(['id']);
+
+        if ($transaction) {
+            return response()->json([
+                'status' => 'success',
+                'redirect_url' => $this->getPayuSuccessRedirectUrl($flow, $txnid),
+            ]);
+        }
+
+        $tempTransaction = DB::table('temp_transactions')
+            ->where('payment_id', $txnid)
+            ->first(['id', 'payment_status']);
+
+        if (!$tempTransaction) {
+            $recovered = $this->recoverPayuSuccessByTxnid($txnid);
+
+            if ($recovered) {
+                return response()->json([
+                    'status' => 'success',
+                    'redirect_url' => $this->getPayuSuccessRedirectUrl($flow, $txnid),
+                ]);
+            }
+
+            return response()->json([
+                'status' => 'pending',
+                'recovery_checked' => true,
+            ]);
+        }
+
+        // if (($tempTransaction->payment_status ?? '') === 'paid') {
+        //     return response()->json([
+        //         'status' => 'success',
+        //         'redirect_url' => $this->getPayuSuccessRedirectUrl($flow, $txnid),
+        //     ]);
+        // }
+
+        return response()->json([
+            'status' => 'pending',
+            'recovery_checked' => false,
+        ]);
+    }
+
 
 
     /*------------------------------ Login Logout Function -------------------------------------------------*/
@@ -2124,7 +2272,7 @@ class AccountController extends Controller
         if (! $order_id) {
             PaymentLog::warning('payu.registration.create_form.missing_order_id');
 
-            return redirect()->route('index')->with('error', 'Invalid payment order.');
+            return redirect()->route('account.new.enrollment.page')->with('error', 'Invalid payment order.');
         }
 
         $order = DB::table('temp_transactions')->where('id', $order_id)->where('payment_status', 'created')->first();
@@ -2201,7 +2349,7 @@ class AccountController extends Controller
 
         PaymentLog::warning('payu.registration.create_form.order_not_found', ['order_id' => $order_id]);
 
-        return redirect()->route('index')->with('error', 'Order expired or already paid. Please start again.');
+        return redirect()->route('account.new.enrollment.page')->with('error', 'Order expired or already paid. Please start again.');
     }
 
 
@@ -2475,21 +2623,21 @@ class AccountController extends Controller
 
     //-------------- test controller -------------------------
 
-    public function testing()
-    {
+    // public function testing()
+    // {
 
-        $name = 'Faisal Khan';
-        $phone = '9004053525';
-        $email = 'khanfaisal.makent@gmail.com';
-        $installment = '1';
-        $amount = 2000;
-        $plan_name = 'Silver Plan';
-        $due_date = date('d M Y', strtotime('+30 days'));
-        $due_date_end = date('d M Y', strtotime($due_date . ' +7 days'));
-        $days = 'passed';
-        // $this->auto_add_transactions(2, 2000);
-        $wati_registration_success = (new SmsController)->wati_registration_success($phone);
-    }
+    //     $name = 'Faisal Khan';
+    //     $phone = '9004053525';
+    //     $email = 'khanfaisal.makent@gmail.com';
+    //     $installment = '1';
+    //     $amount = 2000;
+    //     $plan_name = 'Silver Plan';
+    //     $due_date = date('d M Y', strtotime('+30 days'));
+    //     $due_date_end = date('d M Y', strtotime($due_date . ' +7 days'));
+    //     $days = 'passed';
+    //     // $this->auto_add_transactions(2, 2000);
+    //     $wati_registration_success = (new SmsController)->wati_registration_success($phone);
+    // }
 
     //-------------- test controller -------------------------
 
@@ -2938,64 +3086,22 @@ class AccountController extends Controller
                         }
 
                         try {
-                            $verifyResponse = $this->verifyPayuPayment($txnid);
+                            $result = $this->recoverPayuSuccessByTxnid($txnid);
                         } catch (\Throwable $e) {
                             $summary['errors']++;
-                            PaymentLog::exception('payu.cron.verify_payment_failed', $e, [
+                            PaymentLog::exception('payu.cron.recovery_failed', $e, [
                                 'payment_id' => $txnid,
                             ]);
                             continue;
                         }
 
-                        $details = $this->extractPayuTransactionDetails($verifyResponse, $txnid);
-                        if (!$details) {
-                            continue;
-                        }
-
-                        $status = strtolower((string) ($details['status'] ?? ''));
-                        $unmappedStatus = strtolower((string) ($details['unmappedstatus'] ?? ''));
-                        $isSuccess = $status === 'success' || $unmappedStatus === 'captured';
-
-                        if (!$isSuccess) {
-                            continue;
-                        }
-
-                        $summary['verified_success']++;
-
-                        $udf1 = (string) ($details['udf1'] ?? '');
-                        $udf2 = (string) ($details['udf2'] ?? '');
-                        // Your PayU forms always send udf2=treasure. If verify_payment omits it,
-                        // fallback to keep cron/webhook logic consistent.
-                        if ($udf2 === '') {
-                            $udf2 = 'treasure';
-                        }
-
-                        $webhookPayload = array_merge([
-                            'merchantTransactionId' => $txnid,
-                            'udf1' => $udf1,
-                            'udf2' => $udf2,
-                        ], $details);
-
-                        $webhookRequest = Request::create('/webhook_pum_success', 'POST', $webhookPayload);
-
-                        try {
-                            $result = $this->webhook_pum_success($webhookRequest);
-                        } catch (\Throwable $e) {
-                            $summary['errors']++;
-                            PaymentLog::exception('payu.cron.webhook_replay_failed', $e, [
-                                'payment_id' => $txnid,
-                            ]);
-                            continue;
-                        }
-
-                        if ($result === 'success') {
+                        if ($result) {
+                            $summary['verified_success']++;
                             $summary['processed_by_webhook']++;
                             try {
-                                // Store txnid + full curl response for audit
-                                $content = $txnid . PHP_EOL . json_encode($verifyResponse, JSON_UNESCAPED_SLASHES);
                                 Storage::disk('public')->put(
                                     'webhook/success/' . $txnid . '-success-by-cron.txt',
-                                    $content
+                                    $txnid
                                 );
                                 $summary['success_files_written']++;
                             } catch (\Throwable $e) {
@@ -3205,20 +3311,31 @@ class AccountController extends Controller
 
 
     // public function testing(){
-    //     // $otp = '667788';
-    //     // $phone = '8433625599';
-    //     // $installment = '1st';
-    //     // $amount = '16000 rs';
+    //     $otp = '667788';
+    //     $phone = '8433625599';
+    //     $name = 'Faisal Khan';
+    //     $installment = '1st';
+    //     $amount = '16000 rs';
 
+    //     $sms = (new SmsController)->wati_incomplete_registration($phone, $name);
 
-    //     // $sms = (new SmsController)->smsgatewayhub_registration_otp($phone, $otp);
+    //     var_dump($sms);
 
-    //     // $sms = (new SmsController)->smsgatewayhub_reset_pwd_otp($phone, $otp);
-    //     // $sms = (new SmsController)->smsgatewayhub_registration_successful($phone, $otp);
-    //     // $sms = (new SmsController)->smsgatewayhub_installment_payment_successful($phone, $installment, $amount);
-
+        // $sms = (new SmsController)->smsgatewayhub_reset_pwd_otp($phone, $otp);
+        // $sms = (new SmsController)->smsgatewayhub_registration_successful($phone, $otp);
+        // $sms = (new SmsController)->smsgatewayhub_installment_payment_successful($phone, $installment, $amount);
         
     // }
+
+    public function testing()
+    {
+        $phone = '9004053525';
+        $name = 'Faisal Khan';
+
+        $sms = (new SmsController())->wati_incomplete_registration($phone, $name);
+
+        dd($sms);
+    }
 
 
 

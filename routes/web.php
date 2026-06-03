@@ -83,6 +83,7 @@ Route::post('/auto-login-redirect', [AccountController::class, 'auto_login_redir
 Route::any('/create_payumoney/{order_id}', [AccountController::class, 'create_payumoney'])->name('create.payumoney');
 Route::any('/payment-success', [AccountController::class, 'payment_success'])->name('payumoney.success');
 Route::any('/payment-cancel', [AccountController::class, 'payment_cancel'])->name('payumoney.fail');
+Route::get('/payu/payment-status', [AccountController::class, 'pollPayuPaymentStatus'])->name('payumoney.status');
 
 Route::any('/webhook_pum_success', [AccountController::class, 'webhook_pum_success']);
 Route::any('/webhook_pum_fail', [AccountController::class, 'webhook_pum_fail']);

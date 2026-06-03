@@ -295,6 +295,8 @@ class SmsController extends Controller
         ];
 
         $result = send_Whatsapp_Notification($phone,$template_name,$dynmice);
+
+        var_dump($result);
     }
 
     /**

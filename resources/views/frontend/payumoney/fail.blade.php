@@ -1,25 +1,44 @@
 @extends('frontend.layouts.app')
 
 @section('page.content')
-
-    <section class="inner_page_banner">
-        <img src="/assets/frontend/images/innwe_imagebanner.png" class="d-block w-100" alt="...">
-    </section>
-
-
-    <main class="main">
-
-    <section class="mt-10">
-    	<div class="success_page padd70 payment-fail-wrap">
+    <main class="main payment-processing-page">
+    	<div class="payment-processing-shell">
     		<div class="container">
                 @php
                     $status = $data['status'] ?? 'N/A';
                     $transactionId = $data['txnid'] ?? '';
+                    $pollUrl = route('payumoney.status');
                 @endphp
 
                 <div class="row justify-content-center">
                     <div class="col-12 col-md-10 col-lg-8 col-xl-7">
-                        <div class="card border-0 shadow-sm rounded-4">
+                        <div class="card border-0 shadow-sm rounded-4" id="payment_processing_card">
+                            <div class="card-body p-4 p-md-5 text-center">
+                                <div class="payment-loader mx-auto mb-4" aria-hidden="true"></div>
+                                <h1 class="h3 mb-2">Checking Your Payment Status</h1>
+                                <p class="text-muted mb-2" id="payment_processing_message">
+                                    We are reconfirming your payment with the bank. This usually completes within 20 seconds.
+                                </p>
+                                <p class="small text-muted mb-4">
+                                    Please keep this page open while we securely verify your transaction.
+                                </p>
+
+                                <div class="border rounded-3 overflow-hidden mb-0">
+                                    <div class="d-flex justify-content-between align-items-center px-3 py-2 border-bottom">
+                                        <div class="fw-semibold">Order Status</div>
+                                        <div class="fw-semibold text-uppercase">PROCESSING</div>
+                                    </div>
+                                    <div class="d-flex justify-content-between align-items-center px-3 py-2">
+                                        <div class="fw-semibold">Transaction ID</div>
+                                        <div>
+                                            <code class="mb-0 payment-fail-txn">{{ $transactionId ?: 'N/A' }}</code>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="card border-0 shadow-sm rounded-4 d-none" id="payment_failure_card">
                             <div class="card-body p-4 p-md-5">
                                 <div class="text-center">
                                     <img class="fail_image mb-3" src="/assets/frontend/images/cancel.png" alt="Payment failed">
@@ -64,18 +83,54 @@
                                 </div>
                             </div>
                         </div>
+
+                        <noscript>
+                            <style>
+                                #payment_processing_card { display: none !important; }
+                                #payment_failure_card { display: block !important; }
+                            </style>
+                        </noscript>
                     </div>
                 </div>
     		</div>
     	</div>
-    </section>
-
     </main>
 
     <style>
+        header,
+        footer,
+        #bg_theme,
+        .whatsappdesktop,
+        .calltoaction {
+            display: none !important;
+        }
+        body#index {
+            background: linear-gradient(180deg, #f6f1e8 0%, #ffffff 100%);
+        }
+        .payment-processing-page {
+            min-height: 100vh;
+        }
+        .payment-processing-shell {
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            padding: 24px 0;
+        }
+        .payment-loader {
+            width: 72px;
+            height: 72px;
+            border-radius: 50%;
+            border: 6px solid rgba(0, 0, 0, 0.08);
+            border-top-color: #9a7b3f;
+            border-right-color: #212529;
+            animation: payment-spin 0.85s linear infinite;
+        }
         .payment-fail-txn { word-break: break-all; }
+        @keyframes payment-spin {
+            to { transform: rotate(360deg); }
+        }
         @media (max-width: 575.98px) {
-            .payment-fail-wrap.padd70 { padding: 40px 15px; }
+            .payment-processing-shell { padding: 20px 0; }
             .payment-fail-actions .btn { width: 100%; }
             .fail_image { width: 96px; }
         }
@@ -87,6 +142,68 @@
 @section('page.scripts')
     <script>
         (function () {
+            var txnid = @json($transactionId);
+            var pollUrl = @json($pollUrl);
+            var processingCard = document.getElementById('payment_processing_card');
+            var failureCard = document.getElementById('payment_failure_card');
+            var processingMessage = document.getElementById('payment_processing_message');
+            var maxAttempts = 10;
+            var attempt = 0;
+
+            function showFailure() {
+                if (processingCard) {
+                    processingCard.classList.add('d-none');
+                }
+                if (failureCard) {
+                    failureCard.classList.remove('d-none');
+                }
+            }
+
+            if (!txnid) {
+                showFailure();
+            } else {
+                var poll = function () {
+                    attempt++;
+
+                    if (processingMessage) {
+                        processingMessage.textContent = 'Checking payment status with PayU. Attempt ' + attempt + ' of ' + maxAttempts + '.';
+                    }
+
+                    fetch(pollUrl + '?txnid=' + encodeURIComponent(txnid) + '&flow=registration', {
+                        method: 'GET',
+                        credentials: 'same-origin',
+                        headers: {
+                            'Accept': 'application/json',
+                            'X-Requested-With': 'XMLHttpRequest'
+                        }
+                    })
+                        .then(function (response) { return response.json(); })
+                        .then(function (result) {
+                            if (result && result.status === 'success' && result.redirect_url) {
+                                window.location.assign(result.redirect_url);
+                                return;
+                            }
+
+                            if (attempt >= maxAttempts) {
+                                showFailure();
+                                return;
+                            }
+
+                            window.setTimeout(poll, 2000);
+                        })
+                        .catch(function () {
+                            if (attempt >= maxAttempts) {
+                                showFailure();
+                                return;
+                            }
+
+                            window.setTimeout(poll, 2000);
+                        });
+                };
+
+                window.setTimeout(poll, 2000);
+            }
+
             var btn = document.getElementById('copy_transaction_id_btn');
             if (!btn) return;
 

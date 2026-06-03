@@ -149,6 +149,31 @@ class PayumoneyController extends Controller
             );
         }
 
+        $already = DB::table('transactions')
+            ->where('payment_id', $txnid)
+            ->where('payment_status', 'paid')
+            ->first(['user_id', 'payment_amount']);
+
+        if ($already) {
+            PaymentLog::info('payu.installment.callback.already_processed', ['txnid' => $txnid]);
+
+            try {
+                Auth::guard('web')->loginUsingId($already->user_id);
+                Session::put('user_id', $already->user_id);
+            } catch (Throwable $e) {
+                PaymentLog::exception('payu.installment.callback.login_failed', $e, ['txnid' => $txnid]);
+            }
+
+            return $this->renderInstallmentSuccess(
+                'Payment already received and processed.',
+                ['status' => $status, 'txnid' => $txnid],
+                (int) ($already->user_id ?? 0),
+                (float) ($already->payment_amount ?? 0),
+                null,
+                'success'
+            );
+        }
+
         $order = DB::table('temp_transactions')->where('payment_id', $txnid)->first();
         if (! $order) {
             PaymentLog::error('payu.installment.callback.temp_order_not_found', ['txnid' => $txnid]);
