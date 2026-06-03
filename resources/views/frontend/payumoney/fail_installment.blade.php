@@ -142,6 +142,15 @@
 
 @section('page.scripts')
     <script>
+
+        document.addEventListener('DOMContentLoaded', function () {
+            const element = document.querySelector('.min-vh-100.width80');
+
+            if (element) {
+                element.classList.remove('width80');
+            }
+        });
+
         (function () {
             var txnid = @json($transactionId);
             var pollUrl = @json($pollUrl);
