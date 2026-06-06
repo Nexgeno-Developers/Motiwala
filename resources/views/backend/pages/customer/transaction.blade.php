@@ -153,6 +153,27 @@
             <div class="col-md-12 information_tb">
 
                 <div class="table-responsive">
+                    @php
+                        $paid_statuses = ['paid', 'request_approval'];
+
+                        $paid_installment_total = collect($redemption_items ?? [])->filter(function ($row) use ($paid_statuses) {
+                            return in_array(($row->status ?? null), $paid_statuses, true);
+                        })->sum(function ($row) {
+                            return (float) ($row->installment_amount ?? 0);
+                        });
+
+                        $paid_profit_total = collect($redemption_items ?? [])->filter(function ($row) use ($paid_statuses) {
+                            return in_array(($row->status ?? null), $paid_statuses, true);
+                        })->sum(function ($row) {
+                            return (float) ($row->receivable_amount ?? 0);
+                        });
+
+                        $paid_reserved_gold_total = collect($redemption_items ?? [])->filter(function ($row) use ($paid_statuses) {
+                            return in_array(($row->status ?? null), $paid_statuses, true);
+                        })->sum(function ($row) {
+                            return (float) ($row->receivable_gold ?? 0);
+                        });
+                    @endphp
                     <table id="basic-datatable" class="table dt-responsive nowrap w-100">
                         <thead>
                             <tr>
@@ -261,6 +282,23 @@
                                     </tr>
                             @endforeach
                         </tbody>
+                        <tfoot>
+                            <tr class="table fw-semibold">
+                                <td></td>
+                                <td></td>
+                                <td></td>
+                                <td></td>
+                                <td class="text-end">Paid Total</td>
+                                <td class="text-nowrap">{{ number_format($paid_installment_total, 2) }}</td>
+                                @if($info->close_planid == 1)
+                                    <td class="text-nowrap">{{ number_format($paid_profit_total, 2) }}</td>
+                                @else
+                                    <td class="text-nowrap">{{ gold_prifix($paid_reserved_gold_total) ?? "-" }}</td>
+                                @endif
+                                <td></td>
+                                <td></td>
+                            </tr>
+                        </tfoot>
                     </table>
                 </div>
             </div>
@@ -308,5 +346,4 @@
         location.reload();
     }
 </script>
-
 
