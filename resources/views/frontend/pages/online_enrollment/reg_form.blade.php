@@ -622,10 +622,10 @@
 
                 <div class="col-md-4">
                     <div class="form-group mt-md-5 mt-3 adhar_field">
-                        <label class="pb-2">Name </label>
+                        <label class="pb-2">Name *</label>
                         <input type="text" class="form-control  uppercase" name="nominee_name"
                             pattern="[A-Za-z]+" minlength="3" placeholder="Please Enter Your Nominee Name"
-                            value="{{ optional($user_detail)->nominee_name }}" />
+                            value="{{ optional($user_detail)->nominee_name }}" required />
                     </div>
                 </div>
 
@@ -663,10 +663,10 @@
 
                 <div class="col-md-4">
                     <div class="form-group mt-md-5 mt-3 adhar_field">
-                        <label class="pb-2">Relationship with Account Holder</label>
+                        <label class="pb-2">Relationship with Account Holder *</label>
                         <input type="text" class="form-control" name="nominee_relation" pattern="[A-Za-z]+"
                             minlength="3" placeholder="Please Enter Your Relationship with Account Holder"
-                            value="{{ optional($user_detail)->nominee_relation }}" />
+                            value="{{ optional($user_detail)->nominee_relation }}" required />
                     </div>
                 </div>
 

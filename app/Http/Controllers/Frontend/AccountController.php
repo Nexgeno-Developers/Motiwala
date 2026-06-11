@@ -1696,10 +1696,10 @@ class AccountController extends Controller
             'address' => ['required', 'string', 'regex:/^[A-Za-z0-9\s,.\'\/&()\-]+$/i', 'min:3', 'max:350'],
             'pan_number' => 'nullable|string|regex:/^[A-Za-z0-9\s,.\'\/&]+$/|min:10|max:10',
 
-            'nominee_name' => ['nullable', 'string', 'regex:/^[A-Za-z\s,.\'\/&]+$/', 'min:3', 'max:250'],
+            'nominee_name' => ['required', 'string', 'regex:/^[A-Za-z\s,.\'\/&]+$/', 'min:3', 'max:250'],
             'nominee_phone' => 'nullable|regex:/^\d{10}$/',
             'nominee_address' => ['nullable', 'string', 'regex:/^[A-Za-z0-9\s,.\/\'&]+$/i', 'min:3', 'max:250'],
-            'nominee_relation' => ['nullable', 'string', 'regex:/^[A-Za-z\s,.\'\/&]+$/', 'min:3', 'max:350'],
+            'nominee_relation' => ['required', 'string', 'regex:/^[A-Za-z\s,.\'\/&]+$/', 'min:3', 'max:350'],
 
             'dob' => ['required', 'date', function ($attribute, $value, $fail) {
                 $dob = Carbon::parse($value);
