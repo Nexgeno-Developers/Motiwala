@@ -41,8 +41,15 @@ class SendPaymentNotifications implements ShouldQueue
 
     public function handle(): void
     {
-        $planName = null;
-        if (!empty($this->planId)) {
+        $planName = DB::table('transactions as t')
+            ->join('redemption_items as ri', 'ri.transaction_id', '=', 't.id')
+            ->join('redemptions as r', 'r.id', '=', 'ri.redemption_id')
+            ->join('plans as p', 'p.id', '=', 'r.plan_id')
+            ->where('t.payment_id', $this->txnid)
+            ->value('p.name');
+
+        if ($planName === null && !empty($this->planId)) {
+            // Fallback for older flows that still pass a plan id directly.
             $planName = DB::table('plans')->where('id', $this->planId)->value('name');
         }
 
@@ -103,4 +110,3 @@ class SendPaymentNotifications implements ShouldQueue
         }
     }
 }
-

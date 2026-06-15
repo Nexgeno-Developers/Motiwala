@@ -501,13 +501,16 @@ class CustomerController extends Controller
             // Fetch the plan_id associated with the given transaction ID
             $redemption = DB::table('redemptions')
                 ->where('id', $transactionId)
-                ->select('plan_id')
+                ->select(['id', 'plan_id'])
                 ->first();
     
             if ($redemption) {
                 $plan_id = $redemption->plan_id;
             }
+
         }
+
+
         
         $info = DB::table('users')
         ->select([
@@ -527,9 +530,10 @@ class CustomerController extends Controller
             'redemptions.created_at as redemptions_created_at',
             'redemptions.id as redemptions_id',
         ])
-        ->join('plans', 'users.plan_id', '=', 'plans.id')
         ->join('redemptions', 'users.id', '=', 'redemptions.user_id')
+        ->join('plans', 'redemptions.plan_id', '=', 'plans.id')
         ->where('users.id',$id)
+        ->where('redemptions.id', $transactionId)
         ->where('redemptions.plan_id', $plan_id)
         // ->orderBy('redemptions.id', 'desc')
         ->get()->first();

@@ -398,8 +398,8 @@ class AccountController extends Controller
                 'redemptions.created_at as redemptions_created_at',
                 'redemptions.id as redemptions_id',
             ])
-            ->join('plans', 'users.plan_id', '=', 'plans.id')
             ->join('redemptions', 'users.id', '=', 'redemptions.user_id')
+            ->join('plans', 'redemptions.plan_id', '=', 'plans.id')
             // ->where('redemptions.status', 1)
             ->where('users.id', Session::get('user_id'))
             ->where('redemptions.id', $id)
@@ -2448,7 +2448,7 @@ class AccountController extends Controller
             );
         }
 
-        $phone_email = DB::table('users')->where('id', $order->temp_user_id)->select('phone', 'email', 'fullname', 'plan_id')->first();
+        $phone_email = DB::table('users')->where('id', $order->temp_user_id)->select('phone', 'email', 'fullname')->first();
 
         if (! $phone_email) {
             PaymentLog::error('payu.registration.callback.user_not_found', [
@@ -2500,7 +2500,7 @@ class AccountController extends Controller
 
             DB::table('temp_transactions')->where('payment_id', $txnid)->delete();
 
-            $this->auto_add_transactions($userId, $amount, $transactions_id);
+            $registrationPlan = $this->auto_add_transactions($userId, $amount, $transactions_id);
 
             PaymentLog::info('payu.registration.callback.persisted', [
                 'txnid' => $txnid,
@@ -2526,7 +2526,7 @@ class AccountController extends Controller
             phone: (string) ($phone_email->phone ?? ''),
             email: $phone_email->email ?? null,
             fullname: $phone_email->fullname ?? null,
-            planId: isset($phone_email->plan_id) ? (int) $phone_email->plan_id : null,
+            planId: isset($registrationPlan['plan_id']) ? (int) $registrationPlan['plan_id'] : null,
             amount: (float) $amount,
             installmentLabel: (string) $installment,
         )->afterResponse();
@@ -2619,6 +2619,11 @@ class AccountController extends Controller
                 'updated_at' => date('Y-m-d H:i:s'),
             ]);
         }
+
+        return [
+            'redemption_id' => $redemption_id,
+            'plan_id' => (int) $user_plan_Details,
+        ];
     }
 
     //-------------- test controller -------------------------
@@ -2793,7 +2798,7 @@ class AccountController extends Controller
 
                 // $email = DB::table('users')->where('id', $order->temp_user_id)->value('email');
 
-                $phone_email = DB::table('users')->where('id', $order->temp_user_id)->select('phone', 'email', 'fullname','plan_id')->first();
+                $phone_email = DB::table('users')->where('id', $order->temp_user_id)->select('phone', 'email', 'fullname')->first();
                 if (! $phone_email) {
                     PaymentLog::warning('payu.webhook.success.user_not_found', [
                         'payment_id' => $txnid,
@@ -2833,7 +2838,7 @@ class AccountController extends Controller
                 DB::table('temp_transactions')->where('payment_id', $txnid)->delete();
 
                 // Cron/webhook callbacks won't have Session; always use DB value.
-                $this->auto_add_transactions($order->temp_user_id, $amount, $transactions_id);
+                $registrationPlan = $this->auto_add_transactions($order->temp_user_id, $amount, $transactions_id);
 
                 //sms integration
 
@@ -2850,7 +2855,7 @@ class AccountController extends Controller
                     phone: (string) ($phone_email->phone ?? ''),
                     email: $phone_email->email ?? null,
                     fullname: $phone_email->fullname ?? null,
-                    planId: isset($phone_email->plan_id) ? (int) $phone_email->plan_id : null,
+                    planId: isset($registrationPlan['plan_id']) ? (int) $registrationPlan['plan_id'] : null,
                     amount: (float) $amount,
                     installmentLabel: (string) $installment,
                 )->afterResponse();
@@ -2985,7 +2990,7 @@ class AccountController extends Controller
                     $installment .= 'th';
                 }
 
-                $phone_email = DB::table('users')->where('id', $order->temp_user_id)->select('phone', 'email', 'fullname','plan_id')->first();
+                $phone_email = DB::table('users')->where('id', $order->temp_user_id)->select('phone', 'email', 'fullname')->first();
                 if (! $phone_email) {
                     PaymentLog::warning('payu.webhook.success.installment_user_not_found', [
                         'payment_id' => $txnid,
@@ -3001,7 +3006,7 @@ class AccountController extends Controller
                     phone: (string) ($phone_email->phone ?? ''),
                     email: $phone_email->email ?? null,
                     fullname: $phone_email->fullname ?? null,
-                    planId: isset($phone_email->plan_id) ? (int) $phone_email->plan_id : null,
+                    planId: isset($redemption->plan_id) ? (int) $redemption->plan_id : null,
                     amount: (float) $amount,
                     installmentLabel: (string) $installment,
                 )->afterResponse();
