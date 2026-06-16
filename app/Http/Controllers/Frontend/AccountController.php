@@ -43,6 +43,17 @@ class AccountController extends Controller
         return is_string($message) && $message !== '' ? $message : 'Please try again.';
     }
 
+    private function paymentTypeLabel(?string $paymentType): string
+    {
+        return match ($paymentType) {
+            'payu' => 'PayU',
+            'cashpay' => 'Cash Pay',
+            'upipay' => 'UPI',
+            'checkpay' => 'Check Pay',
+            default => 'NA',
+        };
+    }
+
     private function renderPaymentFailure(string $errorMessage, array $data = [], int $tempUserId = 0)
     {
         $data = array_merge([
@@ -411,6 +422,81 @@ class AccountController extends Controller
         $redemption_items = DB::table('redemption_items')->where('redemption_id', $info->id)->get();
 
         return view('frontend.pages.admin.pay_installment.index', compact('info', 'transactions', 'redemption_items'));
+    }
+
+    public function pay_installment_receipt($id)
+    {
+        $userId = Session::get('user_id') ?? auth()->id();
+
+        abort_if(! $userId, 403);
+
+        $receipt = DB::table('redemption_items as ri')
+            ->join('redemptions as r', 'ri.redemption_id', '=', 'r.id')
+            ->join('plans as p', 'r.plan_id', '=', 'p.id')
+            ->join('users as u', 'r.user_id', '=', 'u.id')
+            ->leftJoin('transactions as t', 'ri.transaction_id', '=', 't.id')
+            ->where('ri.id', $id)
+            ->where('r.user_id', $userId)
+            ->where('ri.status', 'paid')
+            ->select([
+                'ri.id',
+                'ri.installment_no',
+                'ri.installment_amount',
+                'ri.receivable_amount',
+                'ri.receivable_gold',
+                'ri.receipt_date',
+                'ri.due_date_start',
+                'ri.due_date_end',
+                'ri.remarks',
+                'ri.status as installment_status',
+                'r.id as redemption_id',
+                'r.plan_id',
+                'r.status as redemption_status',
+                'r.created_at as enrollment_date',
+                'r.maturity_date_start',
+                'p.name as plan_name',
+                'p.installment_period',
+                'u.fullname',
+                'u.email',
+                'u.phone',
+                't.payment_id',
+                't.payment_amount',
+                't.payment_type',
+                't.payment_status',
+                't.created_at as transaction_created_at',
+            ])
+            ->first();
+
+        abort_if(! $receipt, 404);
+
+        $logoBase64 = null;
+        $logoPath = public_path('assets/frontend/images/logo.png');
+        if (file_exists($logoPath)) {
+            $logoExtension = pathinfo($logoPath, PATHINFO_EXTENSION);
+            $logoBase64 = 'data:image/' . $logoExtension . ';base64,' . base64_encode(file_get_contents($logoPath));
+        }
+
+        $html = View::make('frontend.pages.admin.pay_installment.receipt_pdf', [
+            'receipt' => $receipt,
+            'receiptNumber' => 'REC-' . str_pad((string) $receipt->id, 6, '0', STR_PAD_LEFT),
+            'accountNumber' => account_no($receipt->redemption_id, date('d-m-Y', strtotime($receipt->enrollment_date))),
+            'paymentTypeLabel' => $this->paymentTypeLabel($receipt->payment_type),
+            'companyName' => env('COMPANY_NAME', 'Motiwala Jewels Gold and Diamonds Pvt Ltd'),
+            // 'companyEmail' => get_settings('email') ?? '',
+            // 'companyPhone' => get_settings('mobile') ?? '',
+            // 'companyAddress' => get_settings('mumbai_address') ?? '',
+            'logoBase64' => $logoBase64,
+        ])->render();
+
+        $dompdf = new Dompdf();
+        $dompdf->loadHtml($html);
+        $dompdf->setPaper('A4', 'portrait');
+        $dompdf->render();
+
+        return response($dompdf->output(), 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'inline; filename="installment-receipt-' . ($receipt->payment_id ?: $receipt->id) . '.pdf"',
+        ]);
     }
 
     public function installments(Request $request)

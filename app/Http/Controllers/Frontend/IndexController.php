@@ -5,7 +5,6 @@ namespace App\Http\Controllers\Frontend;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 
-use App\Models\Faq;
 use App\Models\Contact;
 
 use Illuminate\Support\Facades\Validator;
@@ -61,8 +60,21 @@ class IndexController extends Controller
     }
 
     public function faq(){
-        $faq = Faq::where('status', 1)->get();
-        return view('frontend.pages.faq.index', compact('faq'));
+        $userId = auth()->id() ?? session('user_id');
+
+        $activePlanId = null;
+
+        if ($userId) {
+            $activePlanId = DB::table('redemptions')
+                ->where('user_id', $userId)
+                ->where('status', 1)
+                ->orderByDesc('id')
+                ->value('plan_id');
+        }
+
+        $activePlanId = $activePlanId ? (int) $activePlanId : null;
+
+        return view('frontend.pages.faq.index', compact('activePlanId'));
     }
 
     public function instantpay(){

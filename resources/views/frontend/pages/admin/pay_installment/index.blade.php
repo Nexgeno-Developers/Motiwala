@@ -154,7 +154,7 @@
                             @endphp
                             <table id="basic-datatable" class="table dt-responsive nowrap w-100">
                                 <thead>
-                                    <tr>
+                                     <tr>
                                         <th>Sr.no</th>
                                         <th>Receipt ID</th>
                                         <th>Receipt Date</th>
@@ -166,6 +166,7 @@
                                         @endif
                                         <th>Payment Type</th>
                                          <th>Status</th>
+                                         <th>Action</th>
                                      </tr>
                                  </thead>
                                  <tbody>
@@ -264,6 +265,17 @@
 
                                                     @endif
                                                 </td>
+                                                <td>
+                                                    @if ($row->status == 'paid')
+                                                        <div class="buttonclass mt10">
+                                                            <a href="{{ route('pay-installment-receipt', ['id' => $row->id]) }}" target="_blank" rel="noopener">
+                                                                View Receipt
+                                                            </a>
+                                                        </div>
+                                                    @else
+                                                        NA
+                                                    @endif
+                                                </td>
                                             </tr>
                                         {{-- @endif --}}
                                      @endforeach
@@ -279,6 +291,7 @@
                                          @if($info->close_planid == 2)
                                              <td class="text-nowrap">{{ gold_prifix($paid_reserved_gold_total) ?? '-' }}</td>
                                          @endif
+                                         <td></td>
                                          <td></td>
                                          <td></td>
                                      </tr>

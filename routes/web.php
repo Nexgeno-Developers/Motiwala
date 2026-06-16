@@ -117,6 +117,7 @@ Route::middleware('auth.frontend')->group(function () {
 
     Route::get('/pay-installments', [AccountController::class, 'pay_installments'])->name('pay-installments');
     Route::get('/pay-installment/{id}', [AccountController::class, 'pay_installment'])->name('pay-installment-details');
+    Route::get('/pay-installment-receipt/{id}', [AccountController::class, 'pay_installment_receipt'])->name('pay-installment-receipt');
 
     Route::post('/installments', [AccountController::class, 'installments'])->name('installments.payment');
 

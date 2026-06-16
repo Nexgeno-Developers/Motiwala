@@ -29,6 +29,10 @@ use Illuminate\Support\Facades\Log;
         
             // If not in the cache, retrieve the value from the database
             $businessSetting = BusinessSetting::where('type', $type)->first();
+            // if (! $businessSetting) {
+            //     return null;
+            // }
+
             $value = $businessSetting->value;
         
             // if ($businessSetting) {

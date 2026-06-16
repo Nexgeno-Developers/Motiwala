@@ -19,8 +19,11 @@
 
 <main class="main" id="faq_page">
 
-
-
+    @if ($activePlanId === 1)
+        @include('frontend.component.faq_goldentreasure', ['accordionId' => 'faqPageGoldenTreasureFaq'])
+    @elseif ($activePlanId === 2)
+        @include('frontend.component.faq_goldenfortune', ['accordionId' => 'faqPageGoldenFortuneFaq'])
+    @else
 	<section class="faq_section_main">
             <div class="container">
                 <h4 class="title_heading text-center black_color pb-3 pt-2 heading_font">Frequently Asked Questions</h4>
@@ -484,6 +487,7 @@
                 </div>
             </div>
         </section>
+    @endif
 
 		
 </main>
