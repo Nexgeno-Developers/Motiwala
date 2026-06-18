@@ -187,9 +187,10 @@ button.carousel-control-next {
     border: 0px solid;
     position: relative;
     top: 0px;
-    left: 5px;
+    left: 0px;
     transition: 0.3s all;
     cursor: pointer;
+        display: ruby;
 }
 
 .buttonclass1 button,
