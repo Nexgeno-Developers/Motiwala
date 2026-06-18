@@ -1170,6 +1170,7 @@ img.golden_chain {
 
 #faq_page section.faq_section_main {
     padding: 50px 0px 50px 0px;
+     min-height: 95vh;
 }
 
 .faq_section_main h4 {

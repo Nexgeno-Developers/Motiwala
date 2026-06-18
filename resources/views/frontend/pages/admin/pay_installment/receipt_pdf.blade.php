@@ -200,17 +200,17 @@
                         <td class="spacer"></td>
                         <td class="meta-card">
                             <div class="info-row">
-                                <div class="label">Scheme / Account No</div>
+                                <div class="label">Account No</div>
                                 <div class="value">{{ $accountNumber }}</div>
                             </div>
                             <div class="info-row">
                                 <div class="label">Plan Name</div>
                                 <div class="value">{{ ucfirst($receipt->plan_name) }}</div>
                             </div>
-                            <div class="info-row">
+                            {{-- <div class="info-row">
                                 <div class="label">Plan Status</div>
                                 <div class="value">{{ (int) $receipt->redemption_status === 1 ? 'Active' : 'Closed' }}</div>
-                            </div>
+                            </div> --}}
                         </td>
                     </tr>
                 </table>
@@ -235,10 +235,10 @@
                         <td>Receipt Date & Time</td>
                         <td>{{ $receipt->receipt_date ? datetimeFormatter($receipt->receipt_date) : 'NA' }}</td>
                     </tr>
-                    <tr>
+                    {{-- <tr>
                         <td>Transaction Time</td>
                         <td>{{ $receipt->transaction_created_at ? datetimeFormatter($receipt->transaction_created_at) : 'NA' }}</td>
-                    </tr>
+                    </tr> --}}
                     <tr>
                         <td>Payment Method</td>
                         <td>{{ $paymentTypeLabel }}</td>
@@ -247,7 +247,7 @@
                         <td>Installment Number</td>
                         <td>{{ $receipt->installment_no }} of {{ $receipt->installment_period }}</td>
                     </tr>
-                    <tr>
+                    {{-- <tr>
                         <td>Installment Due Window</td>
                         <td>
                             {{ $receipt->due_date_start ? custom_date_change($receipt->due_date_start) : 'NA' }}
@@ -255,20 +255,20 @@
                                 to {{ custom_date_change($receipt->due_date_end) }}
                             @endif
                         </td>
-                    </tr>
-                    <tr>
+                    </tr> --}}
+                    {{-- <tr>
                         <td>Enrollment Date</td>
                         <td>{{ $receipt->enrollment_date ? custom_date_change($receipt->enrollment_date) : 'NA' }}</td>
-                    </tr>
-                    <tr>
+                    </tr> --}}
+                    {{-- <tr>
                         <td>Maturity / Claim Date</td>
                         <td>{{ $receipt->maturity_date_start ? custom_date_change($receipt->maturity_date_start) : 'NA' }}</td>
-                    </tr>
+                    </tr> --}}
                     <tr>
                         <td>Installment Amount</td>
                         <td class="amount">Rs {{ number_format((float) ($receipt->payment_amount ?: $receipt->installment_amount), 2) }}</td>
                     </tr>
-                    @if ((int) $receipt->plan_id === 2)
+                    {{-- @if ((int) $receipt->plan_id === 2)
                         <tr>
                             <td>Reserved Gold Credited</td>
                             <td>{{ gold_prifix($receipt->receivable_gold) }}</td>
@@ -284,7 +284,7 @@
                             <td>Remarks</td>
                             <td>{{ ucfirst($receipt->remarks) }}</td>
                         </tr>
-                    @endif
+                    @endif --}}
                 </table>
             </div>
 
