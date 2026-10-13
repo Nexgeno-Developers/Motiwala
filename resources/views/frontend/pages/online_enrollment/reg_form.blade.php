@@ -757,6 +757,7 @@
             //     ->first();
             $plan = DB::table('plans')
                 ->where('status', 1)
+                ->orderByDesc('id')
                 ->get(['id', 'name', 'minimum_installment_amount']);
         @endphp
 
