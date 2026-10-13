@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Common;
 
 use App\Http\Controllers\Controller;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Cache;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Log;
 
@@ -180,6 +181,115 @@ class SmsController extends Controller
         ])->render();
 
         sendEmail($recipient, $subject, $body);
+    }
+
+    /**
+     * Sends the daily reminder to review the 22 kt gold rate shown on the website.
+     * This endpoint is intended to be called by the server cron at 12:00 AM.
+     */
+    public function gold_rate_update_reminder()
+    {
+        $cronName = 'gold-rate-update-reminder';
+        $now = Carbon::now(config('app.timezone', 'Asia/Kolkata'));
+        $today = $now->toDateString();
+        $lockKey = "cron:{$cronName}:{$today}";
+
+        // Prevent a failed web-cron retry from producing duplicate reminders today.
+        if (!Cache::add($lockKey, true, $now->copy()->endOfDay())) {
+            $this->logCronEvent($cronName, 'info', 'Gold-rate reminder skipped because it was already sent today.', ['date' => $today]);
+
+            return response()->json(['success' => true, 'status' => 'already_sent', 'date' => $today]);
+        }
+
+        $goldRate = DB::table('business_settings')
+            ->where('type', 'gold_rate_in_1gram_per_day')
+            ->value('value');
+
+        if ($goldRate === null || $goldRate === '' || !is_numeric($goldRate)) {
+            Cache::forget($lockKey);
+            $this->logCronEvent($cronName, 'error', 'Gold-rate reminder could not be sent: the configured rate is missing or invalid.');
+
+            return response()->json([
+                'success' => false,
+                'message' => 'The gold_rate_in_1gram_per_day setting is missing or invalid.',
+            ], 422);
+        }
+
+        $superAdminEmails = DB::table('users')
+            ->where('role_id', 1)
+            ->where('status', 1)
+            ->whereNotNull('email')
+            ->where('email', '<>', '')
+            ->pluck('email')
+            ->map(fn ($email) => strtolower(trim($email)))
+            ->all();
+
+        $configuredRecipients = array_filter(array_map(
+            fn ($email) => strtolower(trim($email)),
+            explode(',', (string) env('GOLD_RATE_REMINDER_EMAILS', ''))
+        ));
+
+        $recipients = array_values(array_unique(array_filter(
+            array_merge($superAdminEmails, $configuredRecipients),
+            fn ($email) => filter_var($email, FILTER_VALIDATE_EMAIL)
+        )));
+
+        if (empty($recipients)) {
+            Cache::forget($lockKey);
+            $this->logCronEvent($cronName, 'error', 'Gold-rate reminder could not be sent: no valid recipients were found.');
+
+            return response()->json(['success' => false, 'message' => 'No valid super-admin email address was found.'], 500);
+        }
+
+        $formattedRate = number_format((float) $goldRate, 0, '.', ',');
+        $body = view('frontend.emails.gold_rate_update_reminder', [
+            'goldRate' => $formattedRate,
+            'updatedForDate' => $now->format('d M Y'),
+            'settingsUrl' => url('/backend/setting/set-receivable-gold-rate'),
+        ])->render();
+
+        $subject = "Action required: update today's 22 kt gold rate (₹{$formattedRate})";
+        $sent = 0;
+        $failed = 0;
+
+        foreach ($recipients as $recipient) {
+            try {
+                if (sendEmail($recipient, $subject, $body)) {
+                    $sent++;
+                } else {
+                    $failed++;
+                }
+            } catch (\Throwable $exception) {
+                $failed++;
+                Log::error('Gold-rate reminder email failed.', [
+                    'recipient' => $recipient,
+                    'error' => $exception->getMessage(),
+                ]);
+            }
+        }
+
+        if ($sent === 0) {
+            Cache::forget($lockKey);
+            $this->logCronEvent($cronName, 'error', 'Gold-rate reminder was not delivered to any recipient.', [
+                'recipient_count' => count($recipients),
+            ]);
+
+            return response()->json(['success' => false, 'message' => 'The reminder could not be delivered. It can be retried.'], 500);
+        }
+
+        $this->logCronEvent($cronName, $failed ? 'warning' : 'info', 'Gold-rate update reminder processed.', [
+            'rate' => $formattedRate,
+            'sent' => $sent,
+            'failed' => $failed,
+        ]);
+
+        return response()->json([
+            'success' => $failed === 0,
+            'status' => $failed ? 'partially_sent' : 'sent',
+            'rate' => $formattedRate,
+            'sent' => $sent,
+            'failed' => $failed,
+        ]);
     }
 
 

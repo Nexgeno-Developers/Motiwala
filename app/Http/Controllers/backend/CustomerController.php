@@ -226,48 +226,7 @@ class CustomerController extends Controller
         // Total records
         $totalRecords = User::whereNotIn('users.role_id', ['1', '2', '3'])->count();
     
-        $query = User::whereNotIn('users.role_id', ['1', '2', '3'])
-            ->leftJoin('redemptions', 'users.id', '=', 'redemptions.user_id')
-            ->leftJoin('plans', 'redemptions.plan_id', '=', 'plans.id')
-            ->select('users.id', 'users.fullname', 'users.email', 'users.phone', 'users.status', 'users.created_at',
-                DB::raw("GROUP_CONCAT(plans.name ORDER BY redemptions.plan_id SEPARATOR ', ') as plan_names"),
-                DB::raw("GROUP_CONCAT(redemptions.status SEPARATOR ', ') as plan_status")
-            )
-            ->groupBy('users.id', 'users.fullname', 'users.email', 'users.phone', 'users.status', 'users.created_at');
-    
-        // Filtered records
-        $searchValue = $request->input('search.value');
-        if (!empty($searchValue)) {
-            $query->where(function($q) use ($searchValue) {
-                $q->where('users.fullname', 'like', "%$searchValue%")
-                    ->orWhere('users.email', 'like', "%$searchValue%")
-                    ->orWhere('users.phone', 'like', "%$searchValue%");
-            });
-        }
-    
-        $name = $request->input('name');
-        if (!empty($name)) {
-            $query->where('users.fullname', 'like', "%$name%");
-        }
-    
-        $email = $request->input('email');
-        if (!empty($email)) {
-            $query->where('users.email', 'like', "%$email%");
-        }
-    
-        $phone = $request->input('phone');
-        if (!empty($phone)) {
-            $query->where('users.phone', 'like', "%$phone%");
-        }
-    
-        $status = $request->input('status');
-        if ($status != '') {
-            if ($status !== 'null') { // Check if $status is not the string 'null'
-                $query->where('redemptions.status', $status);
-            } else {
-                $query->whereNull('users.status'); // Use whereNull to check for NULL in the 'users.status' column
-            }
-        }
+        $query = $this->customerQuery($request);
     
         // Order
         $query->orderBy($columns[$order], $dir);
@@ -349,6 +308,100 @@ class CustomerController extends Controller
     
         return response()->json($response);
 
+    }
+
+    /**
+     * Export every customer matching the same filters and table search as the listing.
+     */
+    public function exportCsv(Request $request)
+    {
+        $orderableColumns = [
+            0 => 'users.id',
+            5 => 'users.created_at',
+        ];
+        $orderColumn = $orderableColumns[(int) $request->input('order_column', 0)] ?? 'users.id';
+        $orderDirection = strtolower($request->input('order_direction', 'asc')) === 'desc' ? 'desc' : 'asc';
+
+        $customers = $this->customerQuery($request)
+            ->orderBy($orderColumn, $orderDirection)
+            ->get();
+
+        $fileName = 'customers-' . now()->format('Y-m-d-His') . '.csv';
+
+        return response()->streamDownload(function () use ($customers) {
+            $output = fopen('php://output', 'w');
+            // Excel recognizes UTF-8 text correctly when this byte-order mark is present.
+            fwrite($output, "\xEF\xBB\xBF");
+            fputcsv($output, ['#', 'Name', 'Email', 'Mobile No', 'Plan', 'Date']);
+
+            foreach ($customers as $index => $customer) {
+                fputcsv($output, [
+                    $index + 1,
+                    $customer->fullname,
+                    $customer->email,
+                    $customer->phone,
+                    $this->customerPlanText($customer),
+                    optional($customer->created_at)->format('Y-m-d H:i:s'),
+                ]);
+            }
+
+            fclose($output);
+        }, $fileName, ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+
+    /**
+     * One query source keeps DataTables and CSV results identical.
+     */
+    private function customerQuery(Request $request)
+    {
+        $query = User::whereNotIn('users.role_id', ['1', '2', '3'])
+            ->leftJoin('redemptions', 'users.id', '=', 'redemptions.user_id')
+            ->leftJoin('plans', 'redemptions.plan_id', '=', 'plans.id')
+            ->select('users.id', 'users.fullname', 'users.email', 'users.phone', 'users.status', 'users.created_at',
+                DB::raw("GROUP_CONCAT(plans.name ORDER BY redemptions.plan_id SEPARATOR ', ') as plan_names"),
+                DB::raw("GROUP_CONCAT(redemptions.status SEPARATOR ', ') as plan_status")
+            )
+            ->groupBy('users.id', 'users.fullname', 'users.email', 'users.phone', 'users.status', 'users.created_at');
+
+        $searchValue = $request->input('search.value');
+        if (!empty($searchValue)) {
+            $query->where(function ($query) use ($searchValue) {
+                $query->where('users.fullname', 'like', "%{$searchValue}%")
+                    ->orWhere('users.email', 'like', "%{$searchValue}%")
+                    ->orWhere('users.phone', 'like', "%{$searchValue}%");
+            });
+        }
+
+        foreach (['name' => 'users.fullname', 'email' => 'users.email', 'phone' => 'users.phone'] as $filter => $column) {
+            if ($request->filled($filter)) {
+                $query->where($column, 'like', '%' . $request->input($filter) . '%');
+            }
+        }
+
+        if ($request->input('status') !== null && $request->input('status') !== '') {
+            if ($request->input('status') === 'null') {
+                $query->whereNull('users.status');
+            } else {
+                $query->where('redemptions.status', $request->input('status'));
+            }
+        }
+
+        return $query;
+    }
+
+    private function customerPlanText($customer): string
+    {
+        if (empty($customer->plan_names)) {
+            return 'Incomplete';
+        }
+
+        $planNames = explode(', ', $customer->plan_names);
+        $planStatuses = explode(', ', $customer->plan_status);
+
+        return collect($planNames)->map(function ($planName, $index) use ($planStatuses) {
+            $status = ($planStatuses[$index] ?? null) == '1' ? 'In Progress' : 'Completed';
+            return "{$planName}: {$status}";
+        })->implode(', ');
     }
 
     public function list_account($id, Request $request) {

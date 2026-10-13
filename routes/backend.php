@@ -55,6 +55,7 @@ Route::group(['prefix' => 'customer', 'middleware' => ['auth', 'role:1,2,3']], f
     Route::get('/index', [CustomerController::class, 'index'])->name('Customer.index');
 
     Route::get('Customer-data', [CustomerController::class, 'getData'])->name('Customer.data');
+    Route::get('/export-csv', [CustomerController::class, 'exportCsv'])->name('Customer.export.csv');
 
     Route::get('/list-account/{id}', [CustomerController::class, 'list_account'])->name('Customer.list_account');
 

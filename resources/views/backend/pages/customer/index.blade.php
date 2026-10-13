@@ -21,21 +21,21 @@
 
             <form id="search-form">
                 <div class="row">
-                    <div class="col-md-3">
+                    <div class="col-12 col-md-6 col-lg-2">
                         <div class="form-group mb-3">
                             <label for="name" class="form-label">Name:</label>
                             <input type="text" class="form-control" id="name" name="name">
                         </div>
                     </div>
 
-                    <div class="col-md-3">
+                    <div class="col-12 col-md-6 col-lg-2">
                         <div class="form-group mb-3">
                             <label for="email" class="form-label">Email:</label>
                             <input type="email" class="form-control" id="email" name="email">
                         </div>
                     </div>
 
-                    <div class="col-md-3">
+                    <div class="col-12 col-md-6 col-lg-2">
                         <div class="form-group mb-3">
                             <label for="phone" class="form-label">Moble No:</label>
                             <input type="text" class="form-control" id="phone" name="phone">
@@ -55,7 +55,7 @@
                     </div> --}}
 
                     
-                    <div class="col-md-3">
+                    <div class="col-12 col-md-6 col-lg-2">
                         <div class="form-group mb-3">
                             <label for="status" class="form-label">Status:</label>
                             <select class="form-select" id="status1" name="status">
@@ -67,9 +67,10 @@
                         </div>
                     </div>
 
-                    <div class="col-md-2 d-flex align-items-center">
-                        <div class="form-group pt-1">
+                    <div class="col-12 col-lg-4 d-flex align-items-end">
+                        <div class="form-group mb-3 d-flex flex-wrap gap-2">
                             <button type="submit" class="btn btn-primary py-1 rounded-3">Search</button>
+                            <button type="button" id="export-csv" class="btn btn-success py-1 rounded-3">Export CSV</button>
                         </div>
                     </div>
 
@@ -142,6 +143,24 @@
                 dataTable.destroy();
             }
             initializeDataTable();
+        });
+
+        $('#export-csv').on('click', function() {
+            var params = {
+                name: $('#name').val(),
+                email: $('#email').val(),
+                phone: $('#phone').val(),
+                status: $('#status1').val(),
+            };
+
+            if (dataTable) {
+                var order = dataTable.order()[0] || [0, 'asc'];
+                params['search[value]'] = dataTable.search();
+                params.order_column = order[0];
+                params.order_direction = order[1];
+            }
+
+            window.location.href = "{{ route('Customer.export.csv') }}?" + $.param(params);
         });
 
         initializeDataTable();

@@ -137,6 +137,7 @@ Route::get('/cron_due_msg', [SmsController::class, 'due_msg']);
 Route::get('/cron_incomplete_registration_msg', [SmsController::class, 'incomplete_registration_msg']);
 Route::get('/cron_closed_plan_promotional_notifications', [SmsController::class, 'closed_plan_promotional_notifications']);
 Route::get('/cron_birthday_notifications', [SmsController::class, 'birthday_notifications']);
+Route::get('/cron_gold_rate_update_reminder', [SmsController::class, 'gold_rate_update_reminder'])->name('cron.gold-rate-update-reminder');
 Route::get('/cron_pum_success_by_cron', [AccountController::class, 'cron_pum_success_by_cron']);
 
 //----------------------------- cron job ------------------------
