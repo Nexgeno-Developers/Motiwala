@@ -28,9 +28,32 @@
 
 
 
-    <section class="live_price_show">
-        <div class="container">
-      <p> Today's Gold Rate 22 kt As Per 1 gram : <span>Rs {{ $gold_price }}</span></p> 
+    <section class="live_price_show" aria-label="Today's 22 karat gold rate">
+        <div class="gold-rate-card">
+            <div class="gold-rate-card__icon" aria-hidden="true">
+                <i class="fa-regular fa-calendar-days"></i>
+            </div>
+
+            <p class="gold-rate-card__title">Today's Gold Rate (22 kt)</p>
+
+            <div class="gold-rate-card__unit">
+                <span></span>
+                <p>As Per 1 Gram</p>
+                <span></span>
+            </div>
+
+            <p class="gold-rate-card__amount">
+                <span class="gold-rate-card__currency">₹</span>{{ number_format((float) $gold_price, 0, '.', ',') }}
+            </p>
+
+            <div class="gold-rate-card__ornament" aria-hidden="true">
+                <span></span><i></i><span></span>
+            </div>
+
+            <p class="gold-rate-card__date">
+                <i class="fa-regular fa-calendar-days" aria-hidden="true"></i>
+                <time datetime="{{ now()->toDateString() }}">{{ now()->format('d M Y') }}</time>
+            </p>
         </div>
     </section>
      <section class="top_step_content">

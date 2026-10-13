@@ -1368,3 +1368,250 @@
     }
 
 }
+
+/* Override the legacy plain-text rate pill for the Golden Fortune rate card. */
+section.live_price_show .gold-rate-card .gold-rate-card__title,
+section.live_price_show .gold-rate-card .gold-rate-card__unit p,
+section.live_price_show .gold-rate-card .gold-rate-card__amount,
+section.live_price_show .gold-rate-card .gold-rate-card__date {
+    position: static;
+    display: inline-flex;
+    margin: 0;
+    padding: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    font-weight: inherit !important;
+    top: auto !important;
+    bottom: auto !important;
+}
+
+section.live_price_show .gold-rate-card .gold-rate-card__title,
+section.live_price_show .gold-rate-card .gold-rate-card__unit p,
+section.live_price_show .gold-rate-card .gold-rate-card__amount {
+    display: block;
+}
+
+section.live_price_show .gold-rate-card .gold-rate-card__unit span,
+section.live_price_show .gold-rate-card .gold-rate-card__ornament span {
+    position: static;
+    display: block;
+    color: inherit;
+    font-size: inherit;
+    top: auto;
+}
+
+section.live_price_show .gold-rate-card .gold-rate-card__currency {
+    position: static;
+    display: inline;
+    color: inherit;
+    font-size: .92em;
+    top: auto;
+}
+
+section.live_price_show .gold-rate-card .gold-rate-card__date {
+    display: inline-flex;
+    padding: 15px 34px;
+    border-radius: 999px;
+    background: #bf6574;
+    color: #fff;
+    font-family: Georgia, 'Times New Roman', serif;
+    font-size: clamp(20px, 2.1vw, 29px) !important;
+    line-height: 1;
+}
+
+section.live_price_show .gold-rate-card .gold-rate-card__title {
+    font-family: Georgia, 'Times New Roman', serif;
+    font-size: clamp(27px, 2.5vw, 36px) !important;
+    font-weight: 600 !important;
+    line-height: 1.15;
+}
+
+section.live_price_show .gold-rate-card .gold-rate-card__unit p {
+    color: #706c6b;
+    font-size: clamp(21px, 2vw, 29px) !important;
+    line-height: 1;
+}
+
+section.live_price_show .gold-rate-card .gold-rate-card__amount {
+    margin-top: 18px;
+    color: #9a641f;
+    font-family: Georgia, 'Times New Roman', serif;
+    font-size: clamp(58px, 6.2vw, 82px) !important;
+    font-weight: 700 !important;
+    line-height: .95;
+    letter-spacing: -3px;
+}
+
+@media (max-width: 767.98px) {
+    section.live_price_show {
+        width: min(100% - 48px, 340px) !important;
+        height: 0;
+        margin: 0 auto !important;
+    }
+
+    section.live_price_show .gold-rate-card {
+        top: 30px;
+        transform: translateX(-50%);
+        min-height: 214px;
+        padding: 43px 14px 20px;
+    }
+
+    section.live_price_show .gold-rate-card .gold-rate-card__title {
+        font-size: 21px !important;
+    }
+
+    section.live_price_show .gold-rate-card .gold-rate-card__unit p {
+        font-size: 17px !important;
+    }
+
+    section.live_price_show .gold-rate-card .gold-rate-card__amount {
+        margin-top: 8px;
+        font-size: 45px !important;
+    }
+
+    section.live_price_show .gold-rate-card .gold-rate-card__ornament {
+        margin: 9px 0 10px;
+    }
+
+    section.live_price_show .gold-rate-card .gold-rate-card__date {
+        padding: 8px 14px;
+        font-size: 16px !important;
+    }
+
+    section.live_price_show + .top_step_content {
+        padding-top: 285px !important;
+    }
+}
+
+/* Golden Fortune rate card: breakpoint-specific anchor and dimensions. */
+section.live_price_show {
+    width: min(100% - 48px, 520px) !important;
+}
+
+section.live_price_show .gold-rate-card {
+    top: 0;
+    width: 100%;
+    min-height: 240px;
+    padding: 48px 34px 24px;
+    transform: translate(-50%, -50%);
+}
+
+section.live_price_show .gold-rate-card__icon {
+    top: -33px;
+    width: 66px;
+    height: 66px;
+    font-size: 29px;
+}
+
+section.live_price_show .gold-rate-card .gold-rate-card__title {
+    font-size: 25px !important;
+}
+
+section.live_price_show .gold-rate-card .gold-rate-card__unit p {
+    font-size: 20px !important;
+}
+
+section.live_price_show .gold-rate-card .gold-rate-card__amount {
+    margin-top: 9px;
+    font-size: 56px !important;
+}
+
+section.live_price_show .gold-rate-card .gold-rate-card__ornament {
+    margin: 10px 0 11px;
+}
+
+section.live_price_show .gold-rate-card .gold-rate-card__date {
+    padding: 9px 17px;
+    font-size: 18px !important;
+}
+
+section.live_price_show + section.top_step_content {
+    padding-top: 170px !important;
+}
+
+@media (max-width: 1199.98px) {
+    section.live_price_show {
+        width: min(100% - 40px, 440px) !important;
+    }
+
+    section.live_price_show .gold-rate-card {
+        min-height: 220px;
+        padding: 44px 28px 20px;
+    }
+
+    section.live_price_show .gold-rate-card .gold-rate-card__title {
+        font-size: 23px !important;
+    }
+
+    section.live_price_show .gold-rate-card .gold-rate-card__unit p {
+        font-size: 19px !important;
+    }
+
+    section.live_price_show .gold-rate-card .gold-rate-card__amount {
+        font-size: 51px !important;
+    }
+
+    section.live_price_show + section.top_step_content {
+        padding-top: 155px !important;
+    }
+}
+
+@media (max-width: 767.98px) {
+    section.live_price_show {
+        width: min(100% - 32px, 280px) !important;
+    }
+
+    section.live_price_show .gold-rate-card {
+        top: 0;
+        min-height: 195px;
+        padding: 39px 12px 17px;
+        border-radius: 96px;
+    }
+
+    section.live_price_show .gold-rate-card__icon {
+        top: -28px;
+        width: 56px;
+        height: 56px;
+        font-size: 25px;
+    }
+
+    section.live_price_show .gold-rate-card .gold-rate-card__title {
+        font-size: 18px !important;
+        line-height: 1.1;
+    }
+
+    section.live_price_show .gold-rate-card .gold-rate-card__unit {
+        gap: 8px;
+        margin-top: 8px;
+    }
+
+    section.live_price_show .gold-rate-card .gold-rate-card__unit p {
+        font-size: 16px !important;
+    }
+
+    section.live_price_show .gold-rate-card .gold-rate-card__amount {
+        margin-top: 7px;
+        font-size: 40px !important;
+        letter-spacing: -1px;
+    }
+
+    section.live_price_show .gold-rate-card .gold-rate-card__ornament {
+        width: 140px;
+        margin: 7px 0 8px;
+    }
+
+    section.live_price_show .gold-rate-card .gold-rate-card__ornament span {
+        width: 52px;
+    }
+
+    section.live_price_show .gold-rate-card .gold-rate-card__date {
+        gap: 6px;
+        padding: 7px 12px;
+        font-size: 14px !important;
+    }
+
+    section.live_price_show + section.top_step_content {
+        padding-top: 145px !important;
+    }
+}
