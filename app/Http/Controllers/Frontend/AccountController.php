@@ -23,6 +23,7 @@ use Illuminate\Support\Facades\View;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Crypt;
 
 
 
@@ -883,7 +884,52 @@ class AccountController extends Controller
 
     public function online_enrollment(Request $request)
     {
-        return view('frontend.pages.online_enrollment.index');
+        $registrationStaff = null;
+        $showStaffSelector = false;
+        $staffMembers = collect();
+
+        if ($request->boolean('staff_registration')) {
+            Session::put('registration_staff_selector', true);
+        } elseif (!Session::has('step') || Session::get('step') == 1) {
+            Session::forget(['registration_staff_id', 'registration_staff_selector']);
+        }
+
+        if ($request->filled('staff')) {
+            try {
+                $staffId = (int) Crypt::decryptString($request->query('staff'));
+            } catch (\Throwable $exception) {
+                $staffId = 0;
+            }
+
+            $registrationStaff = User::query()
+                ->where('id', $staffId)
+                ->where('role_id', 3)
+                ->where('status', 1)
+                ->first(['id', 'fullname']);
+
+            if ($registrationStaff) {
+                Session::put('registration_staff_id', $registrationStaff->id);
+            } else {
+                Session::forget('registration_staff_id');
+            }
+        } elseif (Session::has('registration_staff_id')) {
+            $registrationStaff = User::query()
+                ->where('id', Session::get('registration_staff_id'))
+                ->where('role_id', 3)
+                ->where('status', 1)
+                ->first(['id', 'fullname']);
+        }
+
+        if (Session::get('registration_staff_selector')) {
+            $showStaffSelector = true;
+            $staffMembers = User::query()
+                ->where('role_id', 3)
+                ->where('status', 1)
+                ->orderBy('fullname')
+                ->get(['id', 'fullname']);
+        }
+
+        return view('frontend.pages.online_enrollment.index', compact('registrationStaff', 'showStaffSelector', 'staffMembers'));
     }
 
     public function reset_online_enrollment(Request $request)
@@ -1133,6 +1179,30 @@ class AccountController extends Controller
             return $rsp_msg;
         }
 
+        if (Session::get('registration_staff_selector') && !$request->filled('staff_id')) {
+            return [
+                'response' => 'error',
+                'message' => 'Please select the staff member assisting this registration.',
+            ];
+        }
+
+        if ($request->filled('staff_id')) {
+            $registrationStaff = User::query()
+                ->where('id', $request->integer('staff_id'))
+                ->where('role_id', 3)
+                ->where('status', 1)
+                ->first(['id']);
+
+            if (!$registrationStaff) {
+                return [
+                    'response' => 'error',
+                    'message' => 'The selected staff member is no longer available. Please select another staff member.',
+                ];
+            }
+
+            Session::put('registration_staff_id', $registrationStaff->id);
+        }
+
         // Check if user exists with active plan
         $user = DB::table('users')
             ->join('redemptions', 'users.id', '=', 'redemptions.user_id')
@@ -1277,6 +1347,7 @@ class AccountController extends Controller
                     'accept_term' => 1,
                     'phone' => $phone,
                     'role_id' => 0,
+                    'created_by_staff_id' => Session::get('registration_staff_id'),
                     'created_at' => now(),
                     'updated_at' => now(),
                 ]);

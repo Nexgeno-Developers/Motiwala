@@ -28,6 +28,28 @@
             method="post">
             @csrf
 
+            @if (!empty($showStaffSelector))
+                <div class="form-group mt-3 adhar_field">
+                    <label class="pb-2" for="registration-staff">Registration assisted by</label>
+                    <select id="registration-staff" class="form-select" name="staff_id" required>
+                        <option value="">--- Select staff member ---</option>
+                        @foreach ($staffMembers as $staffMember)
+                            <option value="{{ $staffMember->id }}" @selected(optional($registrationStaff)->id === $staffMember->id)>
+                                {{ $staffMember->fullname }}
+                            </option>
+                        @endforeach
+                    </select>
+                    <small class="text-muted">The selected staff member will be recorded against this registration.</small>
+                </div>
+            @elseif (!empty($registrationStaff))
+                <div class="form-group mt-3 adhar_field">
+                    <label class="pb-2" for="registration-staff">Registration assisted by</label>
+                    <select id="registration-staff" class="form-select" disabled>
+                        <option selected>{{ $registrationStaff->fullname }}</option>
+                    </select>
+                </div>
+            @endif
+
             <div class="form-group mt-2">
                 <input class="me-2" type="checkbox" name="accept_term" id="agree" value="yes" required />
                 <label for="agree">I accept <a href="{{ url(route('terms')) }}" target="_blank" rel="noopener noreferrer">“Terms & conditions”</a></label>
@@ -779,7 +801,7 @@
                         @endforeach --}}
                             @foreach ($plan as $row)
                                 <option data-minium="{{ $row->minimum_installment_amount }}"
-                                    value="{{ $row->id }}" @if ($row->id == 1) selected @endif>
+                                    value="{{ $row->id }}" @selected($loop->first)>
                                     {{ ucfirst($row->name) }}
                                 </option>
                             @endforeach

@@ -27,6 +27,7 @@
 
             $plan = DB::table('plans')
                 ->where('status', 1)
+                ->orderByDesc('id')
                 ->get(['id', 'name', 'minimum_installment_amount']);
         @endphp
 
@@ -43,7 +44,7 @@
                             <option data-minium="3000" value="">---Select---</option>
                             @foreach ($plan as $row)
                                 <option data-minium="{{ $row->minimum_installment_amount }}"
-                                    value="{{ $row->id }}" @if($row->id == 1) selected @endif>
+                                    value="{{ $row->id }}" @selected($loop->first)>
                                     {{ ucfirst($row->name) }}
                                 </option>
                             @endforeach

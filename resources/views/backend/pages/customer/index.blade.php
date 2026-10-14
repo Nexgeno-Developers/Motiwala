@@ -21,6 +21,36 @@
 
             <form id="search-form">
                 <div class="row">
+                    @if ($canCreateStaffRegistrationLink)
+                        <div class="col-12">
+                            <div class="border rounded-3 bg-light p-3 mb-4">
+                                <div class="row g-2 align-items-end">
+                                    <div class="col-12 col-md-5 col-lg-4">
+                                        <label for="registration-staff-link" class="form-label mb-1">Staff registration link</label>
+                                        <select id="registration-staff-link" class="form-select" @if(auth()->user()->role_id == 3) disabled @endif>
+                                            @if(auth()->user()->role_id == 1)
+                                                <option value="">--- Select staff member ---</option>
+                                            @endif
+                                            @foreach ($staffMembers as $staffMember)
+                                                <option value="{{ $staffMember['id'] }}" @selected($selectedRegistrationStaffId == $staffMember['id'])>
+                                                    {{ $staffMember['fullname'] }}
+                                                </option>
+                                            @endforeach
+                                        </select>
+                                    </div>
+                                    <div class="col-12 col-md-auto">
+                                        <button type="button" id="copy-registration-link" class="btn btn-primary w-100" @if(!$selectedRegistrationStaffId) disabled @endif>
+                                            <i class="ri-file-copy-line me-1"></i> Copy Registration URL
+                                        </button>
+                                    </div>
+                                    <div class="col-12 col-lg">
+                                        <p class="text-muted small mb-0">This link attributes each new customer registration to the selected staff member.</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    @endif
+
                     <div class="col-12 col-md-6 col-lg-2">
                         <div class="form-group mb-3">
                             <label for="name" class="form-label">Name:</label>
@@ -88,6 +118,7 @@
                         <th>Email</th>
                         <th>Mobile No</th>
                         <th>Plan</th>
+                        <th>Created By</th>
                         {{-- <th>Plan Status</th> --}}
                         <th>Date</th>
                         <th>Action</th> 
@@ -129,6 +160,7 @@
                     { data: 'email', orderable: false},
                     { data: 'phone', orderable: false},
                     { data: 'plan', orderable: false},
+                    { data: 'created_by_staff', orderable: false},
                     /*{ data: 'status', orderable: false},*/
                     { data: 'created_at', orderable: false},
                     { data: 'action', name: 'action', orderable: false, searchable: false },
@@ -161,6 +193,34 @@
             }
 
             window.location.href = "{{ route('Customer.export.csv') }}?" + $.param(params);
+        });
+
+        var registrationStaffTokens = @json($registrationStaffTokens);
+
+        $('#registration-staff-link').on('change', function() {
+            $('#copy-registration-link').prop('disabled', !this.value);
+        });
+
+        $('#copy-registration-link').on('click', function() {
+            var staffId = $('#registration-staff-link').val();
+            if (!staffId) {
+                return;
+            }
+
+            var encryptedStaff = registrationStaffTokens[staffId];
+            if (!encryptedStaff) {
+                return;
+            }
+
+            var registrationUrl = "{{ route('account.new.enrollment.page') }}?staff_registration=1&staff=" + encodeURIComponent(encryptedStaff);
+            var button = $(this);
+
+            navigator.clipboard.writeText(registrationUrl).then(function() {
+                button.text('URL Copied');
+                setTimeout(function() { button.text('Copy Registration URL'); }, 2000);
+            }).catch(function() {
+                window.prompt('Copy this registration URL:', registrationUrl);
+            });
         });
 
         initializeDataTable();

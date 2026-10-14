@@ -14,11 +14,40 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use App\Http\Controllers\Common\SmsController;
 use Carbon\Carbon;
+use Illuminate\Support\Facades\Crypt;
 
 class CustomerController extends Controller
 {
     public function index() {
-        return view('backend.pages.customer.index');
+        $currentUser = auth()->user();
+        $staffMembers = collect();
+        $selectedRegistrationStaffId = null;
+
+        if ($currentUser->role_id == 1) {
+            // Superadmins can issue an attributed registration URL for any active staff member.
+            $staffMembers = User::query()
+                ->where('role_id', 3)
+                ->where('status', 1)
+                ->orderBy('fullname')
+                ->get(['id', 'fullname']);
+        } elseif ($currentUser->role_id == 3 && $currentUser->status == 1) {
+            // Staff can only create a URL attributed to themselves.
+            $staffMembers = collect([$currentUser->only(['id', 'fullname'])]);
+            $selectedRegistrationStaffId = $currentUser->id;
+        }
+
+        $registrationStaffTokens = $staffMembers
+            ->mapWithKeys(fn ($staffMember) => [$staffMember['id'] => Crypt::encryptString((string) $staffMember['id'])])
+            ->all();
+
+        $canCreateStaffRegistrationLink = $staffMembers->isNotEmpty();
+
+        return view('backend.pages.customer.index', compact(
+            'staffMembers',
+            'selectedRegistrationStaffId',
+            'registrationStaffTokens',
+            'canCreateStaffRegistrationLink'
+        ));
     }
 
     public function getData(Request $request)
@@ -216,11 +245,11 @@ class CustomerController extends Controller
         
         // Columns
         $columns = array(
-            0 => 'id',
+            0 => 'users.id',
             1 => 'name',
             2 => 'email',
             3 => 'phone',
-            4 => 'created_at'
+            6 => 'users.created_at'
         );
     
         // Total records
@@ -291,6 +320,7 @@ class CustomerController extends Controller
                 'email' => $row->email,
                 'phone' => $row->phone,
                 'plan' => $plan_details,
+                'created_by_staff' => $row->created_by_staff ?: 'Self',
                 'created_at' => $row->created_at->format('Y-m-d H:i:s'),
                 'action' => $list . $tran . $delete_btn
             ];
@@ -317,7 +347,7 @@ class CustomerController extends Controller
     {
         $orderableColumns = [
             0 => 'users.id',
-            5 => 'users.created_at',
+            6 => 'users.created_at',
         ];
         $orderColumn = $orderableColumns[(int) $request->input('order_column', 0)] ?? 'users.id';
         $orderDirection = strtolower($request->input('order_direction', 'asc')) === 'desc' ? 'desc' : 'asc';
@@ -332,7 +362,7 @@ class CustomerController extends Controller
             $output = fopen('php://output', 'w');
             // Excel recognizes UTF-8 text correctly when this byte-order mark is present.
             fwrite($output, "\xEF\xBB\xBF");
-            fputcsv($output, ['#', 'Name', 'Email', 'Mobile No', 'Plan', 'Date']);
+            fputcsv($output, ['#', 'Name', 'Email', 'Mobile No', 'Plan', 'Created By', 'Date']);
 
             foreach ($customers as $index => $customer) {
                 fputcsv($output, [
@@ -341,6 +371,7 @@ class CustomerController extends Controller
                     $customer->email,
                     $customer->phone,
                     $this->customerPlanText($customer),
+                    $customer->created_by_staff ?: 'Self',
                     optional($customer->created_at)->format('Y-m-d H:i:s'),
                 ]);
             }
@@ -357,11 +388,12 @@ class CustomerController extends Controller
         $query = User::whereNotIn('users.role_id', ['1', '2', '3'])
             ->leftJoin('redemptions', 'users.id', '=', 'redemptions.user_id')
             ->leftJoin('plans', 'redemptions.plan_id', '=', 'plans.id')
-            ->select('users.id', 'users.fullname', 'users.email', 'users.phone', 'users.status', 'users.created_at',
+            ->leftJoin('users as creator', 'users.created_by_staff_id', '=', 'creator.id')
+            ->select('users.id', 'users.fullname', 'users.email', 'users.phone', 'users.status', 'users.created_at', 'creator.fullname as created_by_staff',
                 DB::raw("GROUP_CONCAT(plans.name ORDER BY redemptions.plan_id SEPARATOR ', ') as plan_names"),
                 DB::raw("GROUP_CONCAT(redemptions.status SEPARATOR ', ') as plan_status")
             )
-            ->groupBy('users.id', 'users.fullname', 'users.email', 'users.phone', 'users.status', 'users.created_at');
+            ->groupBy('users.id', 'users.fullname', 'users.email', 'users.phone', 'users.status', 'users.created_at', 'creator.fullname');
 
         $searchValue = $request->input('search.value');
         if (!empty($searchValue)) {
