@@ -1886,3 +1886,17 @@ section.live_price_show + section.top_step_content {
         padding-bottom: 36px !important;
     }
 }
+
+/* Golden Fortune rate card: desktop - space between price and ornament line. */
+@media (min-width: 1200px) {
+    section.live_price_show .gold-rate-card .gold-rate-card__ornament {
+        margin: 14px 0 12px !important;
+    }
+}
+
+/* Golden Fortune rate card: mobile + tablet - space between price and ornament line. */
+@media (max-width: 1199.98px) {
+    section.live_price_show .gold-rate-card .gold-rate-card__ornament {
+        margin: 10px 0 9px !important;
+    }
+}
