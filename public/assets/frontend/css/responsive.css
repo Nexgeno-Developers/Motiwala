@@ -1698,3 +1698,117 @@ section.live_price_show + section.top_step_content {
         padding-bottom: 30px !important;
     }
 }
+
+/* Golden Fortune rate card: desktop/tablet - in normal flow below banner, tighter padding, same font sizes. */
+@media (min-width: 768px) {
+    section.live_price_show {
+        height: auto !important;
+        margin: 0 auto !important;
+        padding: 46px 0 0 !important;
+    }
+
+    section.live_price_show .gold-rate-card {
+        position: relative !important;
+        top: auto !important;
+        left: auto !important;
+        transform: none !important;
+        width: 100% !important;
+        min-height: 0 !important;
+        padding: 38px 34px 16px !important;
+    }
+
+    section.live_price_show .gold-rate-card .gold-rate-card__ornament {
+        margin: 6px 0 8px !important;
+    }
+
+    section.live_price_show + section.top_step_content,
+    section.live_price_show + .top_step_content {
+        padding-top: 50px !important;
+    }
+}
+
+/* Golden Fortune rate card: desktop/tablet - pull card up so it overlaps only the bottom edge of the banner (below its text). */
+@media (min-width: 768px) {
+    section.live_price_show {
+        padding: 0 !important;
+        margin-top: clamp(-100px, -6vw, -50px) !important;
+    }
+}
+
+/* Golden Fortune rate card: desktop/tablet - absolute again, centred on banner bottom edge, no white gap. */
+@media (min-width: 768px) {
+    section.live_price_show {
+        height: 0 !important;
+        margin: 0 auto !important;
+        padding: 0 !important;
+    }
+
+    section.live_price_show .gold-rate-card {
+        position: absolute !important;
+        top: 0 !important;
+        left: 50% !important;
+        transform: translate(-50%, -50%) !important;
+        width: 100% !important;
+        min-height: 0 !important;
+    }
+
+    section.live_price_show + section.top_step_content,
+    section.live_price_show + .top_step_content {
+        padding-top: 150px !important;
+    }
+}
+
+/* Golden Fortune rate card: desktop/tablet - optimised font sizes and padding. */
+@media (min-width: 768px) {
+    section.live_price_show {
+        width: min(100% - 48px, 460px) !important;
+    }
+
+    section.live_price_show .gold-rate-card {
+        padding: 32px 28px 14px !important;
+    }
+
+    section.live_price_show .gold-rate-card__icon {
+        top: -28px !important;
+        width: 54px !important;
+        height: 54px !important;
+        font-size: 23px !important;
+    }
+
+    section.live_price_show .gold-rate-card .gold-rate-card__title {
+        font-size: 21px !important;
+    }
+
+    section.live_price_show .gold-rate-card .gold-rate-card__unit {
+        margin-top: 5px !important;
+    }
+
+    section.live_price_show .gold-rate-card .gold-rate-card__unit p {
+        font-size: 16px !important;
+    }
+
+    section.live_price_show .gold-rate-card .gold-rate-card__amount {
+        margin-top: 4px !important;
+        font-size: 44px !important;
+    }
+
+    section.live_price_show .gold-rate-card .gold-rate-card__ornament {
+        width: 170px !important;
+        margin: 4px 0 8px !important;
+    }
+
+    section.live_price_show .gold-rate-card .gold-rate-card__ornament span {
+        width: 64px !important;
+    }
+
+    section.live_price_show .gold-rate-card .gold-rate-card__date {
+        padding: 6px 15px !important;
+        font-size: 15px !important;
+        gap: 7px !important;
+    }
+
+    section.live_price_show + section.top_step_content,
+    section.live_price_show + .top_step_content {
+        padding-top: 140px !important;
+    }
+}
