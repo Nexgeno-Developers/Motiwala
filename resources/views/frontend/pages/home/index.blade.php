@@ -525,34 +525,34 @@
                         <div class="accordion-item">
                             <h2 class="accordion-header" id="headingOne">
                                 <button class="accordion-button" type="button" data-bs-toggle="collapse"
-                                    data-bs-target="#collapseOne" aria-expanded="true" aria-controls="collapseOne"> Where
-                                    can
-                                    I buy ? </button>
+                                    data-bs-target="#collapseOne" aria-expanded="true" aria-controls="collapseOne">
+                                    Where can I buy jewellery?
+                                </button>
                             </h2>
                             <div id="collapseOne" class="accordion-collapse collapse show" aria-labelledby="headingOne"
                                 data-bs-parent="#accordionExample">
                                 <div class="accordion-body">
-                                    You can find our exquisite collection of jewellery at our Store In Byculla Mumbai
-                                    Maharashtra.
-                                    Additionally, you can explore our wide range of designs and make purchases conveniently
-                                    through our whatsapp from the comfort of your own home.
+                                    Visit our showroom at Shop No. 3, 6, 7, 8 Fortune Tower, 337, Sir J J Road, Byculla,
+                                    Mumbai – 400 008, Maharashtra. You can also explore designs and purchase via WhatsApp
+                                    and on our website
+                                    <a href="https://treasure.motiwalajewels.in/golden-fortune" target="_blank"
+                                        rel="noopener">https://treasure.motiwalajewels.in/golden-fortune</a>.
                                 </div>
                             </div>
                         </div>
                         <div class="accordion-item">
                             <h2 class="accordion-header" id="headingTwo">
                                 <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse"
-                                    data-bs-target="#collapseTwo" aria-expanded="false" aria-controls="collapseTwo"> What
-                                    can
-                                    I buy ? </button>
+                                    data-bs-target="#collapseTwo" aria-expanded="false" aria-controls="collapseTwo">
+                                    What types of jewellery can I buy?
+                                </button>
                             </h2>
                             <div id="collapseTwo" class="accordion-collapse collapse" aria-labelledby="headingTwo"
                                 data-bs-parent="#accordionExample">
                                 <div class="accordion-body">
-                                    Discover a stunning array of options including Earrings, Necklaces, Ring, Bracelets,
-                                    Bangle,precious stones, and more crafted with precision and elegance to suit every
-                                    occasion. Explore our diverse collections, from classic designs to contemporary styles,
-                                    ensuring there's something special for everyone's taste and preferences.
+                                    Valid only for 22KT gold jewellery. Discover our wide range of earrings, gold sets,
+                                    rings, bracelets, bangles, precious stones, and more — all crafted with precision and
+                                    elegance to suit every occasion and style preference.
                                 </div>
                             </div>
                         </div>
