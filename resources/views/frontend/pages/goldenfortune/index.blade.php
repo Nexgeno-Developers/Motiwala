@@ -14,10 +14,10 @@
             
             <div class="carousel-inner">
                 <div class="carousel-item active">
-                    <img src="/assets/frontend/images/fortune_new_banner-1.webp" class="d-md-block d-none w-100"
-                        alt="fortune_new_banner">
-                    <img src="/assets/frontend/images/fortune_new_banner-mobile.webp" class="d-md-none d-block w-100"
-                        alt="fortune_new_banner">
+                    <img src="/assets/frontend/images/golden_fortune_banner_desktop.webp" class="d-md-block d-none w-100"
+                        alt="Golden Fortune - Small steps. Solid gold. ₹10,000 per month for 12 months, 0% making charges">
+                    <img src="/assets/frontend/images/golden_fortune_banner_mobile.webp" class="d-md-none d-block w-100"
+                        alt="Golden Fortune - Small steps. Solid gold. ₹10,000 per month for 12 months, 0% making charges">
                 </div>
             </div>
         </a>
