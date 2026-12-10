@@ -76,41 +76,50 @@
         </section> -->
 
 
-    <div id="carouselExampleIndicators" class="carousel slide" data-bs-ride="carousel">
+    @php
+        // Home banner slides. Add another entry here to get a second slide;
+        // arrows and dots appear automatically once there are 2+ slides.
+        $homeSlides = [
+            [
+                'desktop' => '/assets/frontend/images/gold_within_banner_desktop.webp',
+                'mobile' => '/assets/frontend/images/gold_within_banner_mobile.webp',
+                'alt' => 'Discover the Gold Within - Golden Treasure & Golden Fortune',
+            ],
+        ];
+        $hasMultipleSlides = count($homeSlides) > 1;
+    @endphp
+
+    <div id="carouselExampleIndicators" class="carousel slide" @if ($hasMultipleSlides) data-bs-ride="carousel" @endif>
         <a href="#pay_installments">
-            <div class="carousel-indicators">
-                <button type="button" data-bs-target="#carouselExampleIndicators" data-bs-slide-to="0" class="active"
-                    aria-current="true" aria-label="Slide 1"></button>
-                <button type="button" data-bs-target="#carouselExampleIndicators" data-bs-slide-to="1"
-                    aria-label="Slide 2"></button>
-                
-            </div>
+            @if ($hasMultipleSlides)
+                <div class="carousel-indicators">
+                    @foreach ($homeSlides as $i => $slide)
+                        <button type="button" data-bs-target="#carouselExampleIndicators"
+                            data-bs-slide-to="{{ $i }}" @if ($i === 0) class="active" aria-current="true" @endif
+                            aria-label="Slide {{ $i + 1 }}"></button>
+                    @endforeach
+                </div>
+            @endif
             <div class="carousel-inner">
-                <div class="carousel-item active">
-                    <img src="/assets/frontend/images/main_banner_1.webp" class="d-md-block d-none w-100"
-                        alt="...">
-                    <img src="/assets/frontend/images/mobile_banner_2.webp" class="d-md-none d-block w-100"
-                        alt="...">
-                </div>
-
-                <div class="carousel-item ">
-                    <img src="/assets/frontend/images/main_banner_2.webp" class="d-md-block d-none w-100"
-                        alt="...">
-                    <img src="/assets/frontend/images/mobile_banner_1.webp" class="d-md-none d-block w-100"
-                        alt="...">
-                </div>
-
+                @foreach ($homeSlides as $i => $slide)
+                    <div class="carousel-item {{ $i === 0 ? 'active' : '' }}">
+                        <img src="{{ $slide['desktop'] }}" class="d-md-block d-none w-100" alt="{{ $slide['alt'] }}">
+                        <img src="{{ $slide['mobile'] }}" class="d-md-none d-block w-100" alt="{{ $slide['alt'] }}">
+                    </div>
+                @endforeach
             </div>
-            <button class="carousel-control-prev" type="button" data-bs-target="#carouselExampleIndicators"
-                data-bs-slide="prev">
-                <span class="carousel-control-prev-icon" aria-hidden="true"></span>
-                <span class="visually-hidden">Previous</span>
-            </button>
-            <button class="carousel-control-next" type="button" data-bs-target="#carouselExampleIndicators"
-                data-bs-slide="next">
-                <span class="carousel-control-next-icon" aria-hidden="true"></span>
-                <span class="visually-hidden">Next</span>
-            </button>
+            @if ($hasMultipleSlides)
+                <button class="carousel-control-prev" type="button" data-bs-target="#carouselExampleIndicators"
+                    data-bs-slide="prev">
+                    <span class="carousel-control-prev-icon" aria-hidden="true"></span>
+                    <span class="visually-hidden">Previous</span>
+                </button>
+                <button class="carousel-control-next" type="button" data-bs-target="#carouselExampleIndicators"
+                    data-bs-slide="next">
+                    <span class="carousel-control-next-icon" aria-hidden="true"></span>
+                    <span class="visually-hidden">Next</span>
+                </button>
+            @endif
         </a>
     </div>
 
