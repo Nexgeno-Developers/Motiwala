@@ -3,24 +3,26 @@
 namespace App\Http\Controllers\backend;
 
 use App\Http\Controllers\Controller;
+use App\Services\DashboardStats;
 use Illuminate\Http\Request;
-use App\Models\User;
-use App\Models\Transaction;
-use App\Models\Contact;
 
 class DashboardController extends Controller
 {
-    public function index(){
-        $user_reg_Count = User::where('status', 1)->where('role_id', 0)->count();
-        $user_not_reg_Count = User::where('status', null)->count(); 
+    public function index(Request $request)
+    {
+        $stats = new DashboardStats(
+            auth()->user(),
+            (string) $request->query('period', $request->filled('date') ? 'day' : 'month'),
+            $request->query('date') ? (string) $request->query('date') : null
+        );
 
-        $transactions = Transaction::where('payment_status', 'paid')
-        ->when(in_array(auth()->user()->role_id, [2, 3]), function ($query) {
-            return $query->where('user_behalf', auth()->user()->id);
-        })
-        ->sum('payment_amount');
-        
-        $contactCount = Contact::count();
-        return view('backend.pages.dashboard.index', compact('user_reg_Count', 'user_not_reg_Count','contactCount','transactions'));
+        return view('backend.pages.dashboard.index', [
+            'stats' => $stats,
+            'period' => $stats->period(),
+            'periods' => DashboardStats::PERIODS,
+            'boxes' => $stats->boxes(),
+            'charts' => $stats->charts(),
+            'lists' => $stats->lists(),
+        ]);
     }
 }
