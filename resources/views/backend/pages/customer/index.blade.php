@@ -19,7 +19,14 @@
 
         <div class="table-responsive">
 
+            @php
+                $onlyLabels = ['registered' => 'New customers (registered)', 'incomplete' => 'Incomplete signups', 'due' => 'Customers with an instalment due', 'overdue' => 'Customers with an overdue instalment'];
+                $only = array_key_exists((string) request('only'), $onlyLabels) ? request('only') : null;
+            @endphp
+            @include('backend.partials.list_filter_note', ['clearUrl' => route('Customer.index'), 'what' => $only ? $onlyLabels[$only] : null])
+
             <form id="search-form">
+                <input type="hidden" id="only" name="only" value="{{ $only }}">
                 <div class="row">
                     @if ($canCreateStaffRegistrationLink)
                         <div class="col-12">
@@ -85,13 +92,27 @@
                     </div> --}}
 
                     
+                    <div class="col-6 col-md-3 col-lg-2">
+                        <div class="form-group mb-3">
+                            <label for="from" class="form-label">Signed up from:</label>
+                            <input type="date" class="form-control" id="from" name="from" value="{{ preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) request('from')) ? request('from') : '' }}">
+                        </div>
+                    </div>
+
+                    <div class="col-6 col-md-3 col-lg-2">
+                        <div class="form-group mb-3">
+                            <label for="to" class="form-label">To:</label>
+                            <input type="date" class="form-control" id="to" name="to" value="{{ preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) request('to')) ? request('to') : '' }}">
+                        </div>
+                    </div>
+
                     <div class="col-12 col-md-6 col-lg-2">
                         <div class="form-group mb-3">
                             <label for="status" class="form-label">Status:</label>
                             <select class="form-select" id="status1" name="status">
                                 <option value="">All</option>
-                                <option value="1">In Progress</option>
-                                <option value="0">Completed</option>
+                                <option value="1" @selected(request('status') === '1')>In Progress</option>
+                                <option value="0" @selected(request('status') === '0')>Completed</option>
                                 <option value="null">Incomplete</option>
                             </select>
                         </div>
@@ -152,6 +173,9 @@
                         d.email = $('#email').val();
                         d.phone = $('#phone').val();
                         d.status = $('#status1').val();
+                        d.from = $('#from').val();
+                        d.to = $('#to').val();
+                        d.only = $('#only').val();
                     }
                 },
                 columns: [
@@ -183,6 +207,9 @@
                 email: $('#email').val(),
                 phone: $('#phone').val(),
                 status: $('#status1').val(),
+                from: $('#from').val(),
+                to: $('#to').val(),
+                only: $('#only').val(),
             };
 
             if (dataTable) {

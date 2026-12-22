@@ -5,6 +5,7 @@ namespace App\Http\Controllers\backend;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use App\Models\BusinessSetting;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 
 class BusinessSettingController extends Controller
@@ -51,6 +52,10 @@ class BusinessSettingController extends Controller
                     BusinessSetting::where('type', $type)->update(['value' => $imagePath]);
                 } else {
                     BusinessSetting::where('type', $key)->update(['value' => $value]);
+
+                    if ($key === 'gold_rate_in_1gram_per_day') {
+                        $this->recordGoldRate($value);
+                    }
                 }
             }
         }
@@ -61,5 +66,26 @@ class BusinessSettingController extends Controller
         ];
 
         return response()->json($response);
+    }
+
+    /**
+     * Keep today's gold rate in gold_rate_history for the dashboard chart
+     * (one row per day; a later save on the same day replaces it).
+     * Saving the setting must never fail because of this, e.g. before the
+     * table's migration has been run on a server.
+     */
+    private function recordGoldRate($value): void
+    {
+        if (!is_numeric($value) || $value <= 0) {
+            return;
+        }
+        try {
+            DB::table('gold_rate_history')->updateOrInsert(
+                ['rate_date' => now()->toDateString()],
+                ['rate' => $value, 'updated_by' => auth()->id(), 'updated_at' => now(), 'created_at' => now()]
+            );
+        } catch (\Throwable $e) {
+            report($e);
+        }
     }
 }

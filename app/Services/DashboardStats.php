@@ -34,8 +34,11 @@ class DashboardStats
     private Carbon $today;
     /** The day used by the 'day' filter (defaults to today, never in the future). */
     private Carbon $day;
+    /** Start and end of the 'custom' (From – To) filter. */
+    private ?Carbon $from = null;
+    private ?Carbon $to = null;
 
-    public function __construct(object $user, string $period, ?string $date = null)
+    public function __construct(object $user, string $period, ?string $date = null, ?string $from = null, ?string $to = null)
     {
         $this->userId = (int) $user->id;
         $this->role = (int) $user->role_id;
@@ -45,19 +48,34 @@ class DashboardStats
         if ($period === 'today' || ($period === '' && $date)) {
             $period = 'day';
         }
-        $this->period = array_key_exists($period, self::PERIODS) ? $period : 'month';
+        $this->period = array_key_exists($period, self::PERIODS) || $period === 'custom' ? $period : 'month';
 
-        $this->day = $this->today->copy();
-        if ($date && preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) {
-            try {
-                $picked = Carbon::createFromFormat('!Y-m-d', $date);
-                if ($picked->format('Y-m-d') === $date && $picked->lte($this->today)) {
-                    $this->day = $picked;
-                }
-            } catch (\Throwable) {
-                // Invalid date: keep today.
+        $this->day = self::parseDate($date, $this->today) ?? $this->today->copy();
+
+        if ($this->period === 'custom') {
+            $this->from = self::parseDate($from, $this->today);
+            $this->to = self::parseDate($to, $this->today) ?? $this->today->copy();
+            if (!$this->from) {
+                // A range needs a start date; without one fall back to the month.
+                $this->period = 'month';
+            } elseif ($this->from->gt($this->to)) {
+                [$this->from, $this->to] = [$this->to, $this->from];
             }
         }
+    }
+
+    /** A valid Y-m-d date that is not after $max, or null. */
+    private static function parseDate(?string $value, Carbon $max): ?Carbon
+    {
+        if (!$value || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $value)) {
+            return null;
+        }
+        try {
+            $d = Carbon::createFromFormat('!Y-m-d', $value);
+        } catch (\Throwable) {
+            return null;
+        }
+        return $d->format('Y-m-d') === $value && $d->lte($max) ? $d : null;
     }
 
     /* ------------------------------------------------------------------ access */
@@ -84,7 +102,7 @@ class DashboardStats
     /* ----------------------------------------------------------------- helpers */
 
     /** [start, end] for the selected period, or null for all time. */
-    private function range(): ?array
+    private function periodRange(): ?array
     {
         return match ($this->period) {
             'day' => [$this->day->copy()->startOfDay(), $this->day->copy()->endOfDay()],
@@ -92,13 +110,20 @@ class DashboardStats
             'week' => [$this->today->copy()->startOfWeek(Carbon::MONDAY), $this->today->copy()->endOfWeek(Carbon::SUNDAY)],
             'month' => [$this->today->copy()->startOfMonth(), $this->today->copy()->endOfMonth()->endOfDay()],
             'year' => [$this->today->copy()->startOfYear(), $this->today->copy()->endOfYear()],
+            'custom' => [$this->from->copy()->startOfDay(), $this->to->copy()->endOfDay()],
             default => null,
         };
     }
 
+    /** [start, end] of the selected period for display and links, or null for all time. */
+    public function range(): ?array
+    {
+        return $this->periodRange();
+    }
+
     private function inPeriod(Builder $q, string $column): Builder
     {
-        if ($range = $this->range()) {
+        if ($range = $this->periodRange()) {
             $q->whereBetween($column, $range);
         }
         return $q;
@@ -285,6 +310,8 @@ class DashboardStats
             ->get()->keyBy('k');
         $charts['gold'] = ['labels' => $monthLabels, 'values' => $fill($monthKeys, $gold)];
 
+        $charts['gold_rate'] = $this->goldRateSeries();
+
         // Instalment health of active accounts.
         $todayStr = $this->today->toDateString();
         $inst = (clone $this->activeInstalments())
@@ -416,6 +443,53 @@ class DashboardStats
         return $l;
     }
 
+    /**
+     * Daily 22KT gold rate for the selected period (last 30 days for the day
+     * filter, all saved history for all time). A day with no save keeps the
+     * previous day's rate; days before the first saved rate are left empty.
+     */
+    private function goldRateSeries(): array
+    {
+        $empty = ['labels' => [], 'values' => [], 'since' => null];
+        try {
+            $first = DB::table('gold_rate_history')->min('rate_date');
+        } catch (\Throwable) {
+            return $empty; // Table not migrated yet.
+        }
+        if (!$first) {
+            return $empty;
+        }
+
+        $end = $this->today->copy();
+        $range = $this->periodRange();
+        if ($this->period === 'custom' || in_array($this->period, ['week', 'month', 'year'], true)) {
+            [$start, $end] = [$range[0]->copy()->startOfDay(), $range[1]->copy()->startOfDay()->min($this->today)];
+        } elseif ($this->period === 'all') {
+            $start = Carbon::parse($first);
+        } else {
+            $end = $this->day->copy();
+            $start = $end->copy()->subDays(29);
+        }
+
+        $rows = DB::table('gold_rate_history')->whereBetween('rate_date', [$start->toDateString(), $end->toDateString()])
+            ->pluck('rate', 'rate_date');
+        // The rate in force when the range starts, if it was saved earlier.
+        $last = DB::table('gold_rate_history')->where('rate_date', '<', $start->toDateString())
+            ->orderByDesc('rate_date')->value('rate');
+
+        $labels = $values = [];
+        for ($d = $start->copy(); $d->lte($end); $d->addDay()) {
+            $key = $d->toDateString();
+            if (isset($rows[$key])) {
+                $last = $rows[$key];
+            }
+            $labels[] = $d->format('d M');
+            $values[] = $last === null ? null : (float) $last;
+        }
+
+        return ['labels' => $labels, 'values' => $values, 'since' => Carbon::parse($first)->format('d M Y')];
+    }
+
     /** Birthdays, spouse birthdays and anniversaries in the next 7 days. */
     private function occasions(): array
     {
@@ -506,10 +580,45 @@ class DashboardStats
         return $this->today->copy();
     }
 
-    /** Short label for badges: '14 Dec 2026', 'This month', 'All time'. */
+    /** Short label for badges: '14 Dec 2026', 'This month', '01 Nov – 15 Nov 2026', 'All time'. */
     public function periodLabel(): string
     {
-        return $this->period === 'day' ? $this->day->format('d M Y') : self::PERIODS[$this->period];
+        return match ($this->period) {
+            'day' => $this->day->format('d M Y'),
+            'custom' => $this->rangeText(),
+            default => self::PERIODS[$this->period],
+        };
+    }
+
+    /** The dates the period covers: '01 Dec 2026 – 31 Dec 2026', or 'All records'. */
+    public function rangeText(): string
+    {
+        $r = $this->periodRange();
+        if (!$r) {
+            return 'All records';
+        }
+        [$a, $b] = $r;
+        if ($a->isSameDay($b)) {
+            return $a->format('d M Y');
+        }
+        return $a->format($a->year === $b->year ? 'd M' : 'd M Y') . ' – ' . $b->format('d M Y');
+    }
+
+    /** Query string for list pages opened from a box: ['from' => .., 'to' => ..] or [] for all time. */
+    public function rangeParams(): array
+    {
+        $r = $this->periodRange();
+        return $r ? ['from' => $r[0]->toDateString(), 'to' => $r[1]->toDateString()] : [];
+    }
+
+    public function from(): ?Carbon
+    {
+        return $this->from?->copy();
+    }
+
+    public function to(): ?Carbon
+    {
+        return $this->to?->copy();
     }
 
     /** Words for sentences: 'today', 'on 12 Dec 2026', 'this month', 'all time'. */
@@ -517,6 +626,9 @@ class DashboardStats
     {
         if ($this->period === 'day') {
             return $this->day->isSameDay($this->today) ? 'today' : 'on ' . $this->day->format('d M Y');
+        }
+        if ($this->period === 'custom') {
+            return 'from ' . $this->rangeText();
         }
         return match ($this->period) {
             'week' => 'this week',

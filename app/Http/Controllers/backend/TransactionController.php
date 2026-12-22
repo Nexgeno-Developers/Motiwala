@@ -77,7 +77,26 @@ class TransactionController extends Controller
         if (!empty($user_behalf)) {
             $query->where('user_behalf', $user_behalf);
         }
-    
+
+        // Payment date range (From / To, or a link from a dashboard box).
+        foreach (['from' => '>=', 'to' => '<='] as $filter => $operator) {
+            $date = $request->input($filter);
+            if (is_string($date) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) {
+                $query->whereDate('created_at', $operator, $date);
+            }
+        }
+
+        // Plan (1 Golden Treasure, 2 Golden Fortune), through the instalment the payment paid.
+        $plan = $request->input('plan');
+        if (in_array((string) $plan, ['1', '2'], true)) {
+            $query->whereExists(function ($sub) use ($plan) {
+                $sub->selectRaw(1)->from('redemption_items as ri')
+                    ->join('redemptions as r', 'r.id', '=', 'ri.redemption_id')
+                    ->whereColumn('ri.transaction_id', 'transactions.id')
+                    ->where('r.plan_id', (int) $plan);
+            });
+        }
+
         // $status = $request->input('status');
         // if ($status != '') {
         //     $query->where('status', $status);

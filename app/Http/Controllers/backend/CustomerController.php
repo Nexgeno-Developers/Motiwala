@@ -418,6 +418,34 @@ class CustomerController extends Controller
             }
         }
 
+        // Signup date range (From / To, or a link from a dashboard box).
+        foreach (['from' => '>=', 'to' => '<='] as $filter => $operator) {
+            $date = $request->input($filter);
+            if (is_string($date) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) {
+                $query->whereDate('users.created_at', $operator, $date);
+            }
+        }
+
+        // Dashboard box filters.
+        $today = now()->toDateString();
+        $hasInstalment = function ($query, callable $condition) {
+            $query->whereExists(function ($sub) use ($condition) {
+                $sub->selectRaw(1)->from('redemptions as r2')
+                    ->join('redemption_items as ri2', 'ri2.redemption_id', '=', 'r2.id')
+                    ->whereColumn('r2.user_id', 'users.id')
+                    ->where('r2.status', 1)
+                    ->where('ri2.status', 'pending');
+                $condition($sub);
+            });
+        };
+        match ($request->input('only')) {
+            'registered' => $query->where('users.status', 1),
+            'incomplete' => $query->whereNull('users.status'),
+            'due' => $hasInstalment($query, fn ($q) => $q->whereDate('ri2.due_date_start', '<=', $today)),
+            'overdue' => $hasInstalment($query, fn ($q) => $q->whereDate('ri2.due_date_end', '<', $today)),
+            default => null,
+        };
+
         return $query;
     }
 

@@ -27,20 +27,27 @@
     .mw-dash .mw-period .btn { border-color: rgba(255,255,255,.35); color: #fff; }
     .mw-dash .mw-period .btn.active { background: #e6c27a; border-color: #e6c27a; color: #2a1f12; font-weight: 600; }
     .mw-dash .mw-period .btn.disabled { opacity: .4; }
+    /* Bootstrap's outline-light turns white on hover, which hid the white label. */
+    .mw-dash .mw-period .btn:not(.active):hover,
+    .mw-dash .mw-period .btn:not(.active):focus-visible { background: rgba(230, 194, 122, .22); border-color: #e6c27a; color: #fff; }
+    .mw-dash .mw-period .btn.active:hover { background: #f0d08e; border-color: #f0d08e; color: #2a1f12; }
+    .mw-dash .mw-range-form label { color: rgba(255,255,255,.75); }
+    .mw-dash .mw-range-form .form-control { width: 140px; background: rgba(0,0,0,.18); border-color: rgba(255,255,255,.35); color: #fff; color-scheme: dark; }
+    .mw-dash .mw-range-form .form-control:focus { border-color: #e6c27a; box-shadow: 0 0 0 .2rem rgba(230, 194, 122, .35); }
+    .mw-dash .mw-range-form.is-active .form-control { border-color: #e6c27a; }
+    .mw-dash .mw-range-form .mw-apply { background: #e6c27a; border-color: #e6c27a; color: #2a1f12; font-weight: 600; }
+    .mw-dash .mw-range-form .mw-apply:hover { background: #f0d08e; border-color: #f0d08e; color: #2a1f12; }
+    @media (max-width: 575.98px) { .mw-dash .mw-range-form .form-control { width: 128px; } }
     .mw-dash .mw-date-btn { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
     .mw-dash .mw-date-btn input[type="date"] { background: transparent; border: 0; padding: 0; color: inherit; font: inherit; font-weight: inherit; outline: none; cursor: pointer; width: 128px; color-scheme: dark; }
     .mw-dash .mw-date-btn.active input[type="date"] { color-scheme: light; }
     .mw-dash .mw-date-btn:focus-within { box-shadow: 0 0 0 .2rem rgba(230, 194, 122, .5); }
     .mw-dash .mw-stat { border: 0; border-radius: 10px; height: 100%; transition: transform .15s, box-shadow .15s; }
     .mw-dash a.mw-stat-link:hover .mw-stat { transform: translateY(-2px); box-shadow: 0 6px 18px rgba(0,0,0,.08); }
-    .mw-dash .mw-stat .mw-icon { width: 40px; height: 40px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; font-size: 20px; background: var(--mw-gold-soft); color: var(--mw-gold); flex-shrink: 0; }
-    .mw-dash .mw-stat .mw-icon.danger { background: rgba(250, 92, 124, .12); color: #fa5c7c; }
-    .mw-dash .mw-stat .mw-icon.success { background: rgba(10, 207, 151, .12); color: #0acf97; }
-    .mw-dash .mw-stat .mw-icon.info { background: rgba(57, 175, 209, .12); color: #39afd1; }
-    .mw-dash .mw-stat .mw-label { font-size: 13px; font-weight: 600; }
+    .mw-dash .mw-stat .mw-icon { display: inline-flex; font-size: 20px; line-height: 1; opacity: .6; color: var(--mw-gold); flex-shrink: 0; margin-left: auto; }
+    .mw-dash .mw-stat .mw-label { font-size: 14px; font-weight: 700; line-height: 1.3; color: var(--bs-emphasis-color, #313a46); }
     .mw-dash .mw-stat .mw-value { font-size: 24px; font-weight: 700; line-height: 1.2; margin: 10px 0 2px; white-space: nowrap; }
     @media (min-width: 768px) and (max-width: 1199.98px) { .mw-dash .mw-stat .mw-value { font-size: 20px; } }
-    @media (min-width: 1400px) { .mw-dash .mw-stat .mw-value { font-size: clamp(17px, 1.15vw, 24px); } }
     @media (max-width: 575.98px) { .mw-dash .mw-stat .mw-value { font-size: 18px; } .mw-dash .mw-stat .card-body { padding: 12px !important; } }
     .mw-dash .mw-stat .mw-sub { font-size: 12px; }
     .mw-dash .card-title-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
@@ -64,29 +71,36 @@
 <div class="col-12 mw-dash">
 
     {{-- ===================================================== header --}}
-    <div class="mw-hero p-3 p-md-4 mb-3">
-        <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+    @php
+        $range = $stats->range();
+        $todayStr = $stats->today()->toDateString();
+        $rangeFrom = $period === 'custom' ? $stats->from() : ($range[0] ?? null);
+        $rangeTo = $period === 'custom' ? $stats->to() : (isset($range[1]) ? $range[1]->copy()->min($stats->today()) : null);
+    @endphp
+    <div class="mw-hero px-3 px-md-4 py-3 mb-3">
+        {{-- Row 1: greeting. --}}
+        <div class="d-flex flex-wrap align-items-start justify-content-between gap-3">
             <div>
-                <div class="eyebrow mb-1">Your business at a glance</div>
-                <h2 class="h3 mb-1">{{ $greeting }}, {{ $userName }}</h2>
+                <div class="eyebrow">Your business at a glance</div>
+                <h2 class="h4 my-1">{{ $greeting }}, {{ $userName }}</h2>
                 <div class="text-white-50">Here's what's happening at Motiwala {{ $periodWord }}.
                     Today's 22KT gold rate: <strong class="text-white">{{ $inr($boxes['gold_rate']) }}/g</strong></div>
             </div>
+        </div>
+
+        {{-- Row 2: custom From – To range (left), quick periods and approvals (right). --}}
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-2">
+            <form method="GET" action="{{ route('backend.dashboard') }}" class="mw-range-form d-flex flex-wrap align-items-center gap-2 {{ $period === 'custom' ? 'is-active' : '' }}" aria-label="Custom date range">
+                <input type="hidden" name="period" value="custom">
+                <label class="mb-0 small" for="mw-from">From</label>
+                <input type="date" id="mw-from" name="from" class="form-control form-control-sm" required
+                    value="{{ $rangeFrom?->toDateString() }}" max="{{ $todayStr }}">
+                <label class="mb-0 small" for="mw-to">To</label>
+                <input type="date" id="mw-to" name="to" class="form-control form-control-sm" required
+                    value="{{ $rangeTo?->toDateString() ?? $todayStr }}" max="{{ $todayStr }}">
+                <button type="submit" class="btn btn-sm mw-apply">Apply</button>
+            </form>
             <div class="d-flex flex-wrap align-items-center gap-2">
-                {{-- Day filter: any date up to today (defaults to today), with previous/next day arrows. --}}
-                <form method="GET" action="{{ route('backend.dashboard') }}" class="btn-group btn-group-sm mw-period mw-day {{ $period === 'day' ? 'is-active' : '' }}" role="group" aria-label="Filter by day">
-                    <input type="hidden" name="period" value="day">
-                    <a href="{{ $dayLink($day->copy()->subDay()) }}" class="btn btn-outline-light" title="Previous day" aria-label="Previous day"><i class="ri-arrow-left-s-line"></i></a>
-                    <label class="btn btn-outline-light mw-date-btn {{ $period === 'day' ? 'active' : '' }} mb-0" title="Pick a date">
-                        <input type="date" name="date" value="{{ $day->toDateString() }}" max="{{ $stats->today()->toDateString() }}"
-                            aria-label="Pick a date" onchange="if (this.value) this.form.submit()">
-                    </label>
-                    @if ($isToday)
-                        <span class="btn btn-outline-light disabled" aria-disabled="true" aria-label="Next day"><i class="ri-arrow-right-s-line"></i></span>
-                    @else
-                        <a href="{{ $dayLink($day->copy()->addDay()) }}" class="btn btn-outline-light" title="Next day" aria-label="Next day"><i class="ri-arrow-right-s-line"></i></a>
-                    @endif
-                </form>
                 <div class="btn-group btn-group-sm mw-period" role="group" aria-label="Period">
                     @foreach (['week' => 'Week', 'month' => 'Month', 'year' => 'Year', 'all' => 'All time'] as $key => $label)
                         <a href="{{ route('backend.dashboard', ['period' => $key]) }}"
@@ -107,37 +121,40 @@
     {{-- ===================================================== stat boxes --}}
     @php
         $cards = [];
+        // Boxes open the matching list, filtered to the same dates as the dashboard.
+        $rp = $stats->rangeParams();
+        $customersUrl = fn (array $q = []) => $stats->can('customers') ? route('Customer.index', $q) : null;
         if ($stats->can('customers')) {
-            $cards[] = ['label' => 'Total customers', 'value' => number_format($boxes['customers_total']), 'sub' => '+' . $boxes['customers_new'] . ' joined ' . $periodWord, 'icon' => 'ri-group-line', 'link' => route('Customer.index')];
-            $cards[] = ['label' => 'New customers', 'value' => number_format($boxes['customers_new']), 'sub' => 'Registered ' . $periodWord, 'icon' => 'ri-user-add-line', 'tone' => 'success', 'link' => route('Customer.index')];
-            $cards[] = ['label' => 'Incomplete signups', 'value' => number_format($boxes['signups_incomplete']), 'sub' => $boxes['signups_incomplete_new'] . ' started ' . $periodWord . ', not finished', 'icon' => 'ri-user-unfollow-line', 'tone' => 'info', 'link' => '#mw-incomplete'];
+            $cards[] = ['label' => 'Total customers', 'value' => number_format($boxes['customers_total']), 'sub' => '+' . $boxes['customers_new'] . ' joined ' . $periodWord, 'icon' => 'ri-group-line', 'link' => $customersUrl(['only' => 'registered'])];
+            $cards[] = ['label' => 'New customers', 'value' => number_format($boxes['customers_new']), 'sub' => 'Registered ' . $periodWord, 'icon' => 'ri-user-add-line', 'link' => $customersUrl(['only' => 'registered'] + $rp)];
+            $cards[] = ['label' => 'Incomplete signups', 'value' => number_format($boxes['signups_incomplete']), 'sub' => $boxes['signups_incomplete_new'] . ' started ' . $periodWord . ', not finished', 'icon' => 'ri-user-unfollow-line', 'link' => $customersUrl(['only' => 'incomplete'])];
         }
-        $cards[] = ['label' => 'Collection', 'value' => $inr($boxes['collection']), 'sub' => $pl($boxes['collection_count'], 'payment') . ' ' . $periodWord, 'icon' => 'ri-wallet-3-line', 'tone' => 'success', 'link' => route('transaction.index')];
+        $cards[] = ['label' => 'Collection', 'value' => $inr($boxes['collection']), 'sub' => $pl($boxes['collection_count'], 'payment') . ' ' . $periodWord, 'icon' => 'ri-wallet-3-line', 'link' => route('transaction.index', $rp)];
         if ($period === 'day') {
             $cards[] = ['label' => $day->format('F') . ' so far', 'value' => $inr($boxes['collection_mtd']), 'sub' => $pl($boxes['collection_mtd_count'], 'payment') . ', 1–' . $day->format('d M'), 'icon' => 'ri-calendar-check-line', 'link' => route('backend.dashboard', ['period' => 'month'])];
         } else {
             $cards[] = ['label' => "Today's collection", 'value' => $inr($boxes['collection_day']), 'sub' => $pl($boxes['collection_day_count'], 'payment') . ' today', 'icon' => 'ri-calendar-check-line', 'link' => route('backend.dashboard', ['period' => 'day'])];
         }
-        $cards[] = ['label' => 'Golden Treasure', 'value' => $inr($boxes['treasure_amount']), 'sub' => $pl($boxes['treasure_payments'], 'payment') . ' · ' . $pl($boxes['treasure_customers'], 'customer') . '', 'icon' => 'ri-vip-crown-line'];
-        $cards[] = ['label' => 'Golden Fortune', 'value' => $inr($boxes['fortune_amount']), 'sub' => number_format($boxes['fortune_gold'], 2) . ' g gold · ' . $pl($boxes['fortune_customers'], 'customer') . '', 'icon' => 'ri-copper-coin-line'];
-        $cards[] = ['label' => 'Active plan accounts', 'value' => number_format($boxes['accounts_active']), 'sub' => $boxes['accounts_closed'] . ' closed so far', 'icon' => 'ri-safe-2-line', 'tone' => 'info'];
-        $cards[] = ['label' => 'Instalments due now', 'value' => $inr($boxes['due_amount']), 'sub' => $pl($boxes['due_count'], 'instalment') . ' waiting for payment', 'icon' => 'ri-time-line', 'link' => '#mw-due'];
-        $cards[] = ['label' => 'Overdue', 'value' => $inr($boxes['overdue_amount']), 'sub' => $pl($boxes['overdue_count'], 'instalment') . ' past due date', 'icon' => 'ri-alarm-warning-line', 'tone' => 'danger', 'link' => '#mw-overdue'];
-        $cards[] = ['label' => 'Unfinished payments', 'value' => number_format($boxes['failed_count']), 'sub' => $inr($boxes['failed_amount']) . ' not completed ' . $periodWord, 'icon' => 'ri-error-warning-line', 'tone' => 'danger', 'link' => '#mw-failed'];
+        $cards[] = ['label' => 'Golden Treasure', 'value' => $inr($boxes['treasure_amount']), 'sub' => $pl($boxes['treasure_payments'], 'payment') . ' · ' . $pl($boxes['treasure_customers'], 'customer') . '', 'icon' => 'ri-vip-crown-line', 'link' => route('transaction.index', ['plan' => 1] + $rp)];
+        $cards[] = ['label' => 'Golden Fortune', 'value' => $inr($boxes['fortune_amount']), 'sub' => number_format($boxes['fortune_gold'], 2) . ' g gold · ' . $pl($boxes['fortune_customers'], 'customer') . '', 'icon' => 'ri-copper-coin-line', 'link' => route('transaction.index', ['plan' => 2] + $rp)];
+        $cards[] = ['label' => 'Active plan accounts', 'value' => number_format($boxes['accounts_active']), 'sub' => $boxes['accounts_closed'] . ' closed so far', 'icon' => 'ri-safe-2-line', 'link' => $customersUrl(['status' => 1])];
+        $cards[] = ['label' => 'Instalments due now', 'value' => $inr($boxes['due_amount']), 'sub' => $pl($boxes['due_count'], 'instalment') . ' waiting for payment', 'icon' => 'ri-time-line', 'link' => $customersUrl(['only' => 'due']) ?? '#mw-due'];
+        $cards[] = ['label' => 'Overdue', 'value' => $inr($boxes['overdue_amount']), 'sub' => $pl($boxes['overdue_count'], 'instalment') . ' past due date', 'icon' => 'ri-alarm-warning-line', 'link' => $customersUrl(['only' => 'overdue']) ?? '#mw-overdue'];
+        $cards[] = ['label' => 'Unfinished payments', 'value' => number_format($boxes['failed_count']), 'sub' => $inr($boxes['failed_amount']) . ' not completed ' . $periodWord, 'icon' => 'ri-error-warning-line', 'link' => '#mw-failed'];
         if ($stats->can('enquiries')) {
-            $cards[] = ['label' => 'Enquiries', 'value' => number_format($boxes['enquiries']), 'sub' => 'Contact form ' . $periodWord, 'icon' => 'ri-mail-line', 'tone' => 'info', 'link' => route('contact.index')];
+            $cards[] = ['label' => 'Enquiries', 'value' => number_format($boxes['enquiries']), 'sub' => 'Contact form ' . $periodWord, 'icon' => 'ri-mail-line', 'link' => route('contact.index', $rp)];
         }
     @endphp
 
     <div class="row g-3 mb-1">
         @foreach ($cards as $c)
-            <div class="col-6 col-md-4 col-xl-3 col-xxl-2">
+            <div class="col-6 col-md-4 col-xl-3">
                 @if (!empty($c['link'])) <a href="{{ $c['link'] }}" class="mw-stat-link text-reset text-decoration-none d-block h-100"> @endif
                 <div class="card mw-stat mb-0">
                     <div class="card-body p-3">
                         <div class="d-flex align-items-start justify-content-between gap-2">
-                            <span class="mw-label text-muted">{{ $c['label'] }}</span>
-                            <span class="mw-icon {{ $c['tone'] ?? '' }}"><i class="{{ $c['icon'] }}"></i></span>
+                            <span class="mw-label">{{ $c['label'] }}</span>
+                            <span class="mw-icon"><i class="{{ $c['icon'] }}"></i></span>
                         </div>
                         <div class="mw-value">{{ $c['value'] }}</div>
                         <div class="mw-sub text-muted">{{ $c['sub'] }}</div>
@@ -210,6 +227,22 @@
             </div>
         </div>
 
+        <div class="col-12">
+            <div class="card h-100 mb-0">
+                <div class="card-body">
+                    <div class="card-title-row">
+                        <h5>22KT gold rate (per gram)</h5>
+                        <span class="badge badge-soft-gold">Daily · {{ $period === 'day' ? 'last 30 days' : $stats->rangeText() }}</span>
+                    </div>
+                    <div id="mwGoldRateChart" style="min-height: 260px;"></div>
+                    @if ($charts['gold_rate']['since'])
+                        <div class="text-muted small mt-1">Rates are recorded each time the gold rate is saved in Settings, from {{ $charts['gold_rate']['since'] }}. A day with no change keeps the previous day's rate.</div>
+                    @endif
+                </div>
+            </div>
+        </div>
+
+        {{-- Customer growth and Signup funnel charts: hidden for now. Remove this comment to show them again.
         @if ($stats->can('customers'))
             <div class="col-md-6 col-xl-6">
                 <div class="card h-100 mb-0">
@@ -234,6 +267,7 @@
                 </div>
             </div>
         @endif
+        --}}
     </div>
 
     {{-- ===================================================== reminders & lists --}}
@@ -603,6 +637,25 @@
         yaxis: { labels: { formatter: (v) => v.toFixed(0) + ' g' } },
         tooltip: { y: { formatter: (v) => v.toFixed(2) + ' g' } },
     }, sum(charts.gold.values) > 0);
+
+    // Daily gold rate: a step line, since the rate holds until it is changed.
+    const rate = charts.gold_rate;
+    const rateValues = (rate.values || []).filter((v) => v !== null);
+    render('mwGoldRateChart', {
+        chart: Object.assign(base().chart, { type: 'area', height: 260, zoom: { enabled: false } }),
+        series: [{ name: '22KT rate', data: rate.values }],
+        colors: [gold], stroke: { curve: 'stepline', width: 3 },
+        fill: { type: 'gradient', gradient: { opacityFrom: .35, opacityTo: .03 } },
+        markers: { size: rate.values.length <= 31 ? 3 : 0, hover: { size: 5 } },
+        xaxis: { categories: rate.labels, tickAmount: Math.min(rate.labels.length, 12), labels: { rotate: -45, hideOverlappingLabels: true } },
+        yaxis: {
+            tickAmount: 4,
+            labels: { formatter: (v) => v == null ? '' : inr(v) },
+            min: rateValues.length ? Math.floor(Math.min(...rateValues) * 0.98 / 100) * 100 : undefined,
+            max: rateValues.length ? Math.ceil(Math.max(...rateValues) * 1.02 / 100) * 100 : undefined,
+        },
+        tooltip: { y: { formatter: (v) => v == null ? 'Not recorded' : inr(v) + ' / g' } },
+    }, rateValues.length > 0, 'No gold rate recorded for these dates. Rates are saved from the day the gold rate is updated in Settings.');
 
     if (charts.growth) {
         render('mwGrowthChart', {

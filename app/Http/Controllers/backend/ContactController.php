@@ -8,8 +8,12 @@ use App\Models\Contact;
 
 class ContactController extends Controller
 {
-    public function index() {
-        $contact = Contact::orderBy('id', 'desc')->get();
+    public function index(Request $request) {
+        // Optional date range, e.g. from the dashboard's Enquiries box.
+        $contact = Contact::orderBy('id', 'desc')
+            ->when(preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $request->query('from')), fn ($q) => $q->whereDate('created_at', '>=', $request->query('from')))
+            ->when(preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $request->query('to')), fn ($q) => $q->whereDate('created_at', '<=', $request->query('to')))
+            ->get();
         return view('backend.pages.contact.index', compact('contact'));
     }    
 

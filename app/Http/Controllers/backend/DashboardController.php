@@ -13,7 +13,9 @@ class DashboardController extends Controller
         $stats = new DashboardStats(
             auth()->user(),
             (string) $request->query('period', $request->filled('date') ? 'day' : 'month'),
-            $request->query('date') ? (string) $request->query('date') : null
+            $request->query('date') ? (string) $request->query('date') : null,
+            $request->query('from') ? (string) $request->query('from') : null,
+            $request->query('to') ? (string) $request->query('to') : null
         );
 
         return view('backend.pages.dashboard.index', [

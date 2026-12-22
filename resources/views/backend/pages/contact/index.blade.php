@@ -16,6 +16,7 @@
          </div> --}}
          <!-- end col-->
       </div>
+      @include('backend.partials.list_filter_note', ['clearUrl' => route('contact.index'), 'what' => null])
       <div class="table-responsive">
       <table id="basic-datatable" class="table dt-responsive nowrap w-100">
         <thead>

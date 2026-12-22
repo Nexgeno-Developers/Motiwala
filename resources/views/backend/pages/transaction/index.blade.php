@@ -19,7 +19,14 @@
 
         <div class="table-responsive">
 
+            @php
+                $planLabels = ['1' => 'Golden Treasure payments', '2' => 'Golden Fortune payments'];
+                $plan = array_key_exists((string) request('plan'), $planLabels) ? (string) request('plan') : null;
+            @endphp
+            @include('backend.partials.list_filter_note', ['clearUrl' => route('transaction.index'), 'what' => $plan ? $planLabels[$plan] : null])
+
             <form id="search-form">
+                <input type="hidden" id="plan" name="plan" value="{{ $plan }}">
                 <div class="row">
                     {{-- <div class="col-md-3">
                         <div class="form-group mb-3">
@@ -46,6 +53,20 @@
                         <div class="form-group mb-3">
                             <label for="location" class="form-label">Location:</label>
                             <input type="text" class="form-control" id="location" name="location">
+                        </div>
+                    </div>
+
+                    <div class="col-6 col-md-2">
+                        <div class="form-group mb-3">
+                            <label for="from" class="form-label">Paid from:</label>
+                            <input type="date" class="form-control" id="from" name="from" value="{{ preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) request('from')) ? request('from') : '' }}">
+                        </div>
+                    </div>
+
+                    <div class="col-6 col-md-2">
+                        <div class="form-group mb-3">
+                            <label for="to" class="form-label">To:</label>
+                            <input type="date" class="form-control" id="to" name="to" value="{{ preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) request('to')) ? request('to') : '' }}">
                         </div>
                     </div>
 
@@ -125,6 +146,9 @@
                         d.pay_amount = $('#pay_amount').val();
                         d.location = $('#location').val();
                         d.user_behalf = $('#user_behalf').val();
+                        d.from = $('#from').val();
+                        d.to = $('#to').val();
+                        d.plan = $('#plan').val();
                     }
                 },
                 columns: [
@@ -162,6 +186,8 @@
             $('#pay_amount').val('');
             $('#location').val('');
             $('#user_behalf').val(''); // Reset the dropdown to the default "Select" option
+            $('#from, #to, #plan').val('');
+            $('.alert[role="status"]').remove(); // the dashboard filter no longer applies
             
             if ($.fn.DataTable.isDataTable('#basic-datatable1')) {
                 dataTable.destroy();
