@@ -88,7 +88,7 @@
             </div>
         </div>
 
-        {{-- Row 2: custom From – To range (left), quick periods and approvals (right). --}}
+        {{-- Row 2: custom From – To range (left), quick periods (right). --}}
         <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-2">
             <form method="GET" action="{{ route('backend.dashboard') }}" class="mw-range-form d-flex flex-wrap align-items-center gap-2 {{ $period === 'custom' ? 'is-active' : '' }}" aria-label="Custom date range">
                 <input type="hidden" name="period" value="custom">
@@ -108,12 +108,6 @@
                             @if ($period === $key) aria-current="page" @endif>{{ $label }}</a>
                     @endforeach
                 </div>
-                @if ($stats->can('approvals'))
-                    <a href="{{ route('approvaltransaction.index') }}"
-                        class="badge {{ $boxes['approvals'] ? 'bg-danger' : 'bg-dark bg-opacity-25 border border-light border-opacity-25' }} text-white text-decoration-none px-2 py-2">
-                        <i class="ri-checkbox-circle-line me-1"></i>{{ $boxes['approvals'] }} awaiting approval
-                    </a>
-                @endif
             </div>
         </div>
     </div>
@@ -140,15 +134,19 @@
         $cards[] = ['label' => 'Active plan accounts', 'value' => number_format($boxes['accounts_active']), 'sub' => $boxes['accounts_closed'] . ' closed so far', 'icon' => 'ri-safe-2-line', 'link' => $customersUrl(['status' => 1])];
         $cards[] = ['label' => 'Instalments due now', 'value' => $inr($boxes['due_amount']), 'sub' => $pl($boxes['due_count'], 'instalment') . ' waiting for payment', 'icon' => 'ri-time-line', 'link' => $customersUrl(['only' => 'due']) ?? '#mw-due'];
         $cards[] = ['label' => 'Overdue', 'value' => $inr($boxes['overdue_amount']), 'sub' => $pl($boxes['overdue_count'], 'instalment') . ' past due date', 'icon' => 'ri-alarm-warning-line', 'link' => $customersUrl(['only' => 'overdue']) ?? '#mw-overdue'];
-        $cards[] = ['label' => 'Unfinished payments', 'value' => number_format($boxes['failed_count']), 'sub' => $inr($boxes['failed_amount']) . ' not completed ' . $periodWord, 'icon' => 'ri-error-warning-line', 'link' => '#mw-failed'];
-        if ($stats->can('enquiries')) {
-            $cards[] = ['label' => 'Enquiries', 'value' => number_format($boxes['enquiries']), 'sub' => 'Contact form ' . $periodWord, 'icon' => 'ri-mail-line', 'link' => route('contact.index', $rp)];
-        }
+        $thisMonth = $stats->today()->startOfMonth();
+        $cards[] = ['label' => 'This month maturity', 'value' => number_format($boxes['maturing_this']), 'sub' => \Illuminate\Support\Str::plural('Plan', $boxes['maturing_this']) . ' maturing in ' . $thisMonth->format('M Y'), 'icon' => 'ri-calendar-check-line', 'link' => $customersUrl(['only' => 'maturing_this'])];
+        $cards[] = ['label' => 'Next month maturity', 'value' => number_format($boxes['maturing_next']), 'sub' => \Illuminate\Support\Str::plural('Plan', $boxes['maturing_next']) . ' maturing in ' . $thisMonth->copy()->addMonth()->format('M Y'), 'icon' => 'ri-calendar-line', 'link' => $customersUrl(['only' => 'maturing_next'])];
     @endphp
 
     <div class="row g-3 mb-1">
+        {{-- Four per row (three when that fits evenly instead); a shorter last row stretches to fill the width. --}}
+        @php
+            $perRow = count($cards) % 4 && count($cards) % 3 === 0 ? 3 : 4;
+            $lastRow = count($cards) % $perRow;
+        @endphp
         @foreach ($cards as $c)
-            <div class="col-6 col-md-4 col-xl-3">
+            <div class="col-6 col-md-4 {{ $lastRow && $loop->remaining < $lastRow ? 'col-xl-' . 12 / $lastRow : 'col-xl-' . 12 / $perRow }}">
                 @if (!empty($c['link'])) <a href="{{ $c['link'] }}" class="mw-stat-link text-reset text-decoration-none d-block h-100"> @endif
                 <div class="card mw-stat mb-0">
                     <div class="card-body p-3">
@@ -352,7 +350,7 @@
         </div>
 
         {{-- Recent payments --}}
-        <div class="col-md-6 col-xl-4">
+        <div class="col-md-6 {{ $stats->can('customers') ? 'col-xl-4' : 'col-xl-6' }}">
             <div class="card h-100 mb-0">
                 <div class="card-body">
                     <div class="card-title-row">
@@ -431,73 +429,17 @@
             </div>
         @endif
 
-        {{-- Unfinished payments --}}
-        <div class="col-md-6 col-xl-4" id="mw-failed">
-            <div class="card h-100 mb-0">
-                <div class="card-body">
-                    <div class="card-title-row">
-                        <h5><i class="ri-error-warning-line text-danger me-1"></i> Unfinished payments</h5>
-                        <span class="text-muted small">Follow up</span>
-                    </div>
-                    <div class="mw-list">
-                        @forelse ($lists['failed'] as $r)
-                            <div class="mw-row">
-                                <span class="mw-avatar">{{ mb_substr($r->name ?: '?', 0, 1) }}</span>
-                                <div class="mw-main">
-                                    <span class="mw-name">{{ $r->name ?: 'Unknown' }}</span>
-                                    <span class="mw-meta text-muted">{{ $r->phone ?: '-' }} · {{ $r->payment_status === 'unpaid' ? 'Payment failed' : 'Left before paying' }}</span>
-                                </div>
-                                <div class="mw-end"><strong>{{ $inr($r->grand_total) }}</strong><br><span class="text-muted">{{ \Carbon\Carbon::parse($r->created_at)->format('d M, h:i A') }}</span></div>
-                            </div>
-                        @empty
-                            <div class="mw-empty text-muted">No unfinished payments.</div>
-                        @endforelse
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        @if ($stats->can('enquiries'))
-            {{-- Enquiries --}}
-            <div class="col-md-6 col-xl-4">
-                <div class="card h-100 mb-0">
-                    <div class="card-body">
-                        <div class="card-title-row">
-                            <h5><i class="ri-mail-line text-info me-1"></i> Latest enquiries</h5>
-                            <a href="{{ route('contact.index') }}" class="small">View all <i class="ri-arrow-right-line"></i></a>
-                        </div>
-                        <div class="mw-list">
-                            @forelse ($lists['enquiries'] as $r)
-                                <div class="mw-row">
-                                    <span class="mw-avatar">{{ mb_substr($r->name ?: '?', 0, 1) }}</span>
-                                    <div class="mw-main">
-                                        <a href="{{ route('contact.view', $r->id) }}" class="mw-name text-reset">{{ $r->name ?: 'Unknown' }}</a>
-                                        <span class="mw-meta text-muted d-block text-truncate">{{ $r->phone }}{{ $r->description ? ' · ' . \Illuminate\Support\Str::limit(strip_tags($r->description), 60) : '' }}</span>
-                                    </div>
-                                    <div class="mw-end text-muted">{{ $fmtDate($r->created_at) }}</div>
-                                </div>
-                            @empty
-                                <div class="mw-empty text-muted">No enquiries yet.</div>
-                            @endforelse
-                        </div>
-                    </div>
-                </div>
-            </div>
-        @endif
-
         @include('backend.pages.dashboard._closed_plans')
 
-        {{-- Without the staff table, reminders end the grid; with it, they sit beside it at the bottom. --}}
-        @if ($stats->can('customers') && !$stats->can('staff'))
+        @if ($stats->can('customers'))
             @include('backend.pages.dashboard._reminders')
         @endif
     </div>
 
     @if ($stats->can('staff'))
-        {{-- ===================================================== reminders + staff performance --}}
+        {{-- ===================================================== staff performance --}}
         <div class="row g-3 mt-1 mb-3">
-        @include('backend.pages.dashboard._reminders')
-        <div class="col-xl-8">
+        <div class="col-12">
         <div class="card h-100 mb-0">
             <div class="card-body">
                 <div class="card-title-row">
@@ -521,7 +463,6 @@
                                     <td>
                                         <span class="mw-avatar me-2" style="width:28px;height:28px;font-size:12px">{{ mb_substr($s->fullname ?? '?', 0, 1) }}</span>
                                         {{ $s->fullname }}
-                                        @if ((string) $s->status === '0') <span class="badge bg-secondary-subtle text-secondary ms-1">Inactive</span> @endif
                                     </td>
                                     <td class="text-muted">{{ $s->role }}</td>
                                     <td class="text-end">{{ $s->customers }}</td>

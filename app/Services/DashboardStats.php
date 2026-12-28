@@ -15,7 +15,6 @@ use Illuminate\Support\Facades\DB;
  * - redemptions = one plan account per customer (status 1 active, 0 closed).
  * - redemption_items = the instalments of an account. Only the current one is
  *   'pending'; later ones are 'unpaid'; 'request_approval' waits for an admin.
- * - temp_transactions only keeps payment attempts that did not finish.
  *
  * Visibility follows the existing screens: Admin (2) and Staff (3) see only the
  * money they recorded (transactions.user_behalf), as on the Transactions page;
@@ -84,7 +83,7 @@ class DashboardStats
     {
         return match ($section) {
             'customers' => in_array($this->role, [1, 2, 3], true),
-            'enquiries', 'approvals', 'staff' => in_array($this->role, [1, 2], true),
+            'staff' => in_array($this->role, [1, 2], true),
             default => true,
         };
     }
@@ -227,6 +226,18 @@ class DashboardStats
         $b['accounts_active'] = (int) $accounts->active;
         $b['accounts_closed'] = (int) $accounts->closed;
 
+        // Active plans whose maturity date falls in this / next calendar month (not tied to the filter).
+        foreach (['maturing_this' => 0, 'maturing_next' => 1] as $key => $add) {
+            $month = $this->today->copy()->startOfMonth()->addMonths($add);
+            $b[$key] = DB::table('redemptions as r')
+                ->join('users as u', 'u.id', '=', 'r.user_id')
+                ->when($this->scopesCustomers(), fn ($q) => $q->where('u.created_by_staff_id', $this->userId))
+                ->where('r.status', 1)
+                ->whereDate('r.maturity_date_start', '>=', $month->toDateString())
+                ->whereDate('r.maturity_date_start', '<=', $month->copy()->endOfMonth()->toDateString())
+                ->count();
+        }
+
         $due = (clone $this->activeInstalments())->where('ri.status', 'pending')
             ->whereDate('ri.due_date_start', '<=', $todayStr)
             ->selectRaw("COUNT(*) as c, COALESCE(SUM(ri.installment_amount),0) as s,
@@ -238,19 +249,6 @@ class DashboardStats
         $b['overdue_count'] = (int) $due->overdue_c;
         $b['overdue_amount'] = (float) $due->overdue_s;
 
-        $failed = $this->inPeriod(DB::table('temp_transactions as tt'), 'tt.created_at')
-            ->whereIn('tt.payment_status', ['created', 'unpaid'])
-            ->when($this->scopesMoney(), fn ($q) => $q->where('tt.user_behalf', $this->userId))
-            ->selectRaw('COUNT(*) as c, COALESCE(SUM(tt.grand_total),0) as s')->first();
-        $b['failed_count'] = (int) $failed->c;
-        $b['failed_amount'] = (float) $failed->s;
-
-        if ($this->can('enquiries')) {
-            $b['enquiries'] = $this->inPeriod(DB::table('contact as c'), 'c.created_at')->count();
-        }
-        if ($this->can('approvals')) {
-            $b['approvals'] = DB::table('redemption_items')->where('status', 'request_approval')->count();
-        }
 
         $b['gold_rate'] = (float) DB::table('business_settings')
             ->where('type', 'gold_rate_in_1gram_per_day')->value('value');
@@ -411,12 +409,6 @@ class DashboardStats
             ->orderByDesc('r.closing_date')->limit(8)
             ->get(['u.id as user_id', 'u.fullname', 'p.name as plan_name', 'r.closing_date', 'r.closing_amount', 'r.closing_remark']);
 
-        $failedQuery = DB::table('temp_transactions as tt')
-            ->whereIn('tt.payment_status', ['created', 'unpaid'])
-            ->when($this->scopesMoney(), fn ($q) => $q->where('tt.user_behalf', $this->userId));
-        $l['failed'] = $failedQuery->orderByDesc('tt.created_at')->limit(8)
-            ->get(['tt.name', 'tt.phone', 'tt.grand_total', 'tt.payment_status', 'tt.created_at']);
-
         if ($this->can('customers')) {
             $l['customers'] = (clone $this->customers())->where('u.status', 1)
                 ->leftJoin($latestPlan, 'lp.user_id', '=', 'u.id')
@@ -429,11 +421,6 @@ class DashboardStats
                 ->map(function ($r) { $r->step_label = self::stepLabel($r->step === null ? null : (int) $r->step); return $r; });
 
             $l['occasions'] = $this->occasions();
-        }
-
-        if ($this->can('enquiries')) {
-            $l['enquiries'] = DB::table('contact')->orderByDesc('created_at')->limit(5)
-                ->get(['id', 'name', 'phone', 'description', 'created_at']);
         }
 
         if ($this->can('staff')) {
@@ -553,7 +540,10 @@ class DashboardStats
 
         $roles = DB::table('roles')->pluck('name', 'id');
 
-        return DB::table('users')->whereIn('role_id', [1, 2, 3, 4])->orderBy('fullname')
+        return DB::table('users')->whereIn('role_id', [1, 2, 3, 4])
+            // Switched-off accounts are left out.
+            ->where(fn ($q) => $q->whereNull('status')->orWhere('status', '!=', 0))
+            ->orderBy('fullname')
             ->get(['id', 'fullname', 'role_id', 'status'])
             ->map(function ($s) use ($money, $added, $roles) {
                 $s->role = ucfirst($roles[$s->role_id] ?? '');

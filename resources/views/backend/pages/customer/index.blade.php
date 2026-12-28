@@ -20,7 +20,7 @@
         <div class="table-responsive">
 
             @php
-                $onlyLabels = ['registered' => 'New customers (registered)', 'incomplete' => 'Incomplete signups', 'due' => 'Customers with an instalment due', 'overdue' => 'Customers with an overdue instalment'];
+                $onlyLabels = ['registered' => 'New customers (registered)', 'incomplete' => 'Incomplete signups', 'due' => 'Customers with an instalment due', 'overdue' => 'Customers with an overdue instalment', 'maturing_this' => 'Plans maturing in ' . now()->format('F Y'), 'maturing_next' => 'Plans maturing in ' . now()->startOfMonth()->addMonth()->format('F Y')];
                 $only = array_key_exists((string) request('only'), $onlyLabels) ? request('only') : null;
             @endphp
             @include('backend.partials.list_filter_note', ['clearUrl' => route('Customer.index'), 'what' => $only ? $onlyLabels[$only] : null])

@@ -1,4 +1,4 @@
-        <div class="col-md-6 col-xl-4">
+        <div class="col-md-6 col-xl-6">
             <div class="card h-100 mb-0">
                 <div class="card-body">
                     <div class="card-title-row">

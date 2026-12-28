@@ -438,11 +438,21 @@ class CustomerController extends Controller
                 $condition($sub);
             });
         };
+        $maturesIn = function ($query, int $monthsAhead) {
+            $month = now()->startOfMonth()->addMonths($monthsAhead);
+            $query->whereExists(fn ($sub) => $sub->selectRaw(1)->from('redemptions as r3')
+                ->whereColumn('r3.user_id', 'users.id')
+                ->where('r3.status', 1)
+                ->whereDate('r3.maturity_date_start', '>=', $month->toDateString())
+                ->whereDate('r3.maturity_date_start', '<=', $month->copy()->endOfMonth()->toDateString()));
+        };
         match ($request->input('only')) {
             'registered' => $query->where('users.status', 1),
             'incomplete' => $query->whereNull('users.status'),
             'due' => $hasInstalment($query, fn ($q) => $q->whereDate('ri2.due_date_start', '<=', $today)),
             'overdue' => $hasInstalment($query, fn ($q) => $q->whereDate('ri2.due_date_end', '<', $today)),
+            'maturing_this' => $maturesIn($query, 0),
+            'maturing_next' => $maturesIn($query, 1),
             default => null,
         };
 
