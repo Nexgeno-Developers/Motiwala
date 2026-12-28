@@ -1,6 +1,6 @@
 @extends('backend.layouts.app')
 
-@section('page.name', 'Transaction Overview')
+@section('page.name', 'Approval Transactions')
 
 @section('page.content')
 <div class="card">
@@ -99,18 +99,18 @@
                     <tr>
                         <th>#</th>
                         <th>Pay ID</th>
-                        <th>Name</th>
+                        <th data-priority="1">Name</th>
                         <th>Email</th>
                         <th>Phone</th>
                         <th>Installment No</th>
-                        <th>Amount</th>
+                        <th data-priority="3">Amount</th>
                         <th>Transaction Slip</th>
                         <th>Payment Mode</th>
                         <th>Status</th>
                         <th>Location</th>
                         <th> By Admin / Staff</th>
                         <th>Date</th>
-                        <th>Approval</th>
+                        <th data-priority="2">Approval</th>
                     </tr>
                 </thead>
             </table>

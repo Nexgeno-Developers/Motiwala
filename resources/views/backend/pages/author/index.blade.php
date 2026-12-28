@@ -1,6 +1,6 @@
 @extends('backend.layouts.app')
 
-@section('page.name', 'Author')
+@section('page.name', 'Manage Staffs')
 
 @section('page.content')
 <div class="card">
@@ -11,7 +11,7 @@
          </div>
          <div class="col-sm-7">
             <div class="text-sm-end">
-                <a href="javascript:void(0);" class="btn btn-danger mb-2" onclick="smallModal('{{ url(route('author.add')) }}', 'Add Staff')"><i class="mdi mdi-plus-circle me-2"></i> Add Staff</a>
+                <a href="javascript:void(0);" class="btn btn-primary mb-2" onclick="smallModal('{{ url(route('author.add')) }}', 'Add Staff')"><i class="mdi mdi-plus-circle me-2"></i> Add Staff</a>
             </div>
          </div>
          <!-- end col-->
@@ -21,12 +21,13 @@
         <thead>
             <tr>
                 <th>#</th>
-                <th>Name</th>
+                <th data-priority="1">Name</th>
                 <th>Email</th>
                 <th>Phone No</th>
                 <th>Role</th>
+                <th data-priority="3">Status</th>
                 <th>Date</th>
-                <th>Action</th>
+                <th data-priority="2">Action</th>
             </tr>
         </thead>
         <tbody>
@@ -42,7 +43,7 @@
                     @if($row->status)
                     <span class="badge bg-success">Active</span>
                     @else
-                    <span class="badge bg-danger">Inctive</span>
+                    <span class="badge bg-danger">Inactive</span>
                     @endif
                 </td>
                 <td>{{datetimeFormatter($row->created_at)}}</td>

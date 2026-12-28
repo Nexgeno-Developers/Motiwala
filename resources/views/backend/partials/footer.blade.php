@@ -4,7 +4,7 @@
             <div class="col-md-12 text-center ">
                 <script>
                 document.write(new Date().getFullYear())
-                </script>2023 © Nexgeno - Nexgeno.in
+                </script> © Nexgeno - Nexgeno.in
             </div>
             {{--
             <div class="col-md-6">

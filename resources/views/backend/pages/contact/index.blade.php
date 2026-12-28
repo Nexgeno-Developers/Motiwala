@@ -1,6 +1,6 @@
 @extends('backend.layouts.app') 
 
-@section('page.name', 'contact')
+@section('page.name', 'Messages')
 
 @section('page.content')
 <div class="card">
@@ -22,11 +22,11 @@
         <thead>
             <tr>
                 <th>#</th>
-                <th>Name</th>
+                <th data-priority="1">Name</th>
                 <th>Email</th>
-                <th>Phone No</th>
+                <th data-priority="3">Phone No</th>
                 <th>Date</th>
-                <th>Action</th>
+                <th data-priority="2">Action</th>
             </tr>
         </thead>
         <tbody>

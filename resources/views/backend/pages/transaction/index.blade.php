@@ -106,15 +106,15 @@
                     <tr>
                         <th>#</th>
                         <th>Pay ID</th>
-                        <th>Name</th>
+                        <th data-priority="1">Name</th>
                         <th>Installment No</th>
-                        <th>Amount</th>
+                        <th data-priority="2">Amount</th>
                         <th>Transaction Slip</th>
                         <th>Payment Mode</th>
-                        <th>Status</th>
+                        <th data-priority="4">Status</th>
                         <th>Location</th>
                         <th> By Admin / Staff</th>
-                        <th>Date</th>
+                        <th data-priority="3">Date</th>
                     </tr>
                 </thead>
             </table>

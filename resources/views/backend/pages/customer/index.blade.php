@@ -74,7 +74,7 @@
 
                     <div class="col-12 col-md-6 col-lg-2">
                         <div class="form-group mb-3">
-                            <label for="phone" class="form-label">Moble No:</label>
+                            <label for="phone" class="form-label">Mobile No:</label>
                             <input type="text" class="form-control" id="phone" name="phone">
                         </div>
                     </div>
@@ -135,14 +135,14 @@
                 <thead>
                     <tr>
                         <th>#</th>
-                        <th>Name</th>
+                        <th data-priority="1">Name</th>
                         <th>Email</th>
-                        <th>Mobile No</th>
-                        <th>Plan</th>
+                        <th data-priority="4">Mobile No</th>
+                        <th data-priority="3">Plan</th>
                         <th>Created By</th>
                         {{-- <th>Plan Status</th> --}}
                         <th>Date</th>
-                        <th>Action</th> 
+                        <th data-priority="2">Action</th> 
                     </tr>
                 </thead>
             </table>

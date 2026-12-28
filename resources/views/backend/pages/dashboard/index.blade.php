@@ -45,7 +45,7 @@
     .mw-dash .mw-stat { border: 0; border-radius: 10px; height: 100%; transition: transform .15s, box-shadow .15s; }
     .mw-dash a.mw-stat-link:hover .mw-stat { transform: translateY(-2px); box-shadow: 0 6px 18px rgba(0,0,0,.08); }
     .mw-dash .mw-stat .mw-icon { display: inline-flex; font-size: 20px; line-height: 1; opacity: .6; color: var(--mw-gold); flex-shrink: 0; margin-left: auto; }
-    .mw-dash .mw-stat .mw-label { font-size: 14px; font-weight: 700; line-height: 1.3; color: var(--bs-emphasis-color, #313a46); }
+    .mw-dash .mw-stat .mw-label { font-size: 14px; font-weight: 700; line-height: 1.3; color: var(--mwa-text, #313a46); }
     .mw-dash .mw-stat .mw-value { font-size: 24px; font-weight: 700; line-height: 1.2; margin: 10px 0 2px; white-space: nowrap; }
     @media (min-width: 768px) and (max-width: 1199.98px) { .mw-dash .mw-stat .mw-value { font-size: 20px; } }
     @media (max-width: 575.98px) { .mw-dash .mw-stat .mw-value { font-size: 18px; } .mw-dash .mw-stat .card-body { padding: 12px !important; } }
