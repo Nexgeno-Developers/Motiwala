@@ -119,7 +119,7 @@
         $rp = $stats->rangeParams();
         $customersUrl = fn (array $q = []) => $stats->can('customers') ? route('Customer.index', $q) : null;
         if ($stats->can('customers')) {
-            $cards[] = ['label' => 'Total customers', 'value' => number_format($boxes['customers_total']), 'sub' => '+' . $boxes['customers_new'] . ' joined ' . $periodWord, 'icon' => 'ri-group-line', 'link' => $customersUrl(['only' => 'registered'])];
+            $cards[] = ['label' => 'Total customers', 'value' => number_format($boxes['customers_total']), 'sub' => $boxes['customers_active'] . ' with active plan, ' . ($boxes['customers_total'] - $boxes['customers_active']) . ' without', 'icon' => 'ri-group-line', 'link' => $customersUrl(['only' => 'registered'])];
             $cards[] = ['label' => 'New customers', 'value' => number_format($boxes['customers_new']), 'sub' => 'Registered ' . $periodWord, 'icon' => 'ri-user-add-line', 'link' => $customersUrl(['only' => 'registered'] + $rp)];
             $cards[] = ['label' => 'Incomplete signups', 'value' => number_format($boxes['signups_incomplete']), 'sub' => $boxes['signups_incomplete_new'] . ' started ' . $periodWord . ', not finished', 'icon' => 'ri-user-unfollow-line', 'link' => $customersUrl(['only' => 'incomplete'])];
         }
@@ -131,9 +131,9 @@
         }
         $cards[] = ['label' => 'Golden Treasure', 'value' => $inr($boxes['treasure_amount']), 'sub' => $pl($boxes['treasure_payments'], 'payment') . ' · ' . $pl($boxes['treasure_customers'], 'customer') . '', 'icon' => 'ri-vip-crown-line', 'link' => route('transaction.index', ['plan' => 1] + $rp)];
         $cards[] = ['label' => 'Golden Fortune', 'value' => $inr($boxes['fortune_amount']), 'sub' => number_format($boxes['fortune_gold'], 2) . ' g gold · ' . $pl($boxes['fortune_customers'], 'customer') . '', 'icon' => 'ri-copper-coin-line', 'link' => route('transaction.index', ['plan' => 2] + $rp)];
-        $cards[] = ['label' => 'Active plan accounts', 'value' => number_format($boxes['accounts_active']), 'sub' => $boxes['accounts_closed'] . ' closed so far', 'icon' => 'ri-safe-2-line', 'link' => $customersUrl(['status' => 1])];
+        $cards[] = ['label' => 'Active plan accounts', 'value' => number_format($boxes['accounts_active']), 'sub' => $stats->can('customers') ? 'Held by ' . $boxes['customers_active'] . ' of ' . $pl($boxes['customers_total'], 'customer') : $boxes['accounts_closed'] . ' closed so far', 'icon' => 'ri-safe-2-line', 'link' => $customersUrl(['status' => 1])];
         $cards[] = ['label' => 'Instalments due now', 'value' => $inr($boxes['due_amount']), 'sub' => $pl($boxes['due_count'], 'instalment') . ' waiting for payment', 'icon' => 'ri-time-line', 'link' => $customersUrl(['only' => 'due']) ?? '#mw-due'];
-        $cards[] = ['label' => 'Overdue', 'value' => $inr($boxes['overdue_amount']), 'sub' => $pl($boxes['overdue_count'], 'instalment') . ' past due date', 'icon' => 'ri-alarm-warning-line', 'link' => $customersUrl(['only' => 'overdue']) ?? '#mw-overdue'];
+        $cards[] = ['label' => 'Overdue', 'value' => $inr($boxes['overdue_amount']), 'sub' => $pl($boxes['overdue_count'], 'instalment') . ' past due date', 'icon' => 'ri-alarm-warning-line', 'link' => $customersUrl(['only' => 'overdue'])];
         $thisMonth = $stats->today()->startOfMonth();
         $cards[] = ['label' => 'This month maturity', 'value' => number_format($boxes['maturing_this']), 'sub' => \Illuminate\Support\Str::plural('Plan', $boxes['maturing_this']) . ' maturing in ' . $thisMonth->format('M Y'), 'icon' => 'ri-calendar-check-line', 'link' => $customersUrl(['only' => 'maturing_this'])];
         $cards[] = ['label' => 'Next month maturity', 'value' => number_format($boxes['maturing_next']), 'sub' => \Illuminate\Support\Str::plural('Plan', $boxes['maturing_next']) . ' maturing in ' . $thisMonth->copy()->addMonth()->format('M Y'), 'icon' => 'ri-calendar-line', 'link' => $customersUrl(['only' => 'maturing_next'])];
@@ -272,7 +272,7 @@
     <div class="row g-3 mt-1">
 
         {{-- Instalments due this week --}}
-        <div class="col-md-6 col-xl-4" id="mw-due">
+        <div class="col-md-6 col-xl-6" id="mw-due">
             <div class="card h-100 mb-0">
                 <div class="card-body">
                     <div class="card-title-row">
@@ -297,60 +297,8 @@
             </div>
         </div>
 
-        {{-- Overdue --}}
-        <div class="col-md-6 col-xl-4" id="mw-overdue">
-            <div class="card h-100 mb-0">
-                <div class="card-body">
-                    <div class="card-title-row">
-                        <h5><i class="ri-alarm-warning-line text-danger me-1"></i> Overdue customers</h5>
-                        <span class="badge bg-danger-subtle text-danger">{{ $boxes['overdue_count'] }}</span>
-                    </div>
-                    <div class="mw-list">
-                        @forelse ($lists['overdue'] as $r)
-                            <div class="mw-row">
-                                <span class="mw-avatar">{{ mb_substr($r->fullname ?? '?', 0, 1) }}</span>
-                                <div class="mw-main">
-                                    @if ($link = $customerLink($r->user_id)) <a href="{{ $link }}" class="mw-name text-reset">{{ $r->fullname }}</a> @else <span class="mw-name">{{ $r->fullname }}</span> @endif
-                                    <span class="mw-meta text-muted">{{ $r->plan_name }} · #{{ $r->installment_no }} · {{ $r->phone }}</span>
-                                </div>
-                                <div class="mw-end"><strong>{{ $inr($r->installment_amount) }}</strong><br><span class="text-danger">{{ $r->days_late }} days late</span></div>
-                            </div>
-                        @empty
-                            <div class="mw-empty text-muted">Nobody is overdue. 🎉</div>
-                        @endforelse
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        {{-- Maturing --}}
-        <div class="col-md-6 col-xl-4">
-            <div class="card h-100 mb-0">
-                <div class="card-body">
-                    <div class="card-title-row">
-                        <h5><i class="ri-medal-line text-success me-1"></i> Maturing / ready to redeem</h5>
-                        <span class="badge bg-success-subtle text-success">{{ count($lists['maturing']) }}</span>
-                    </div>
-                    <div class="mw-list">
-                        @forelse ($lists['maturing'] as $r)
-                            <div class="mw-row">
-                                <span class="mw-avatar">{{ mb_substr($r->fullname ?? '?', 0, 1) }}</span>
-                                <div class="mw-main">
-                                    @if ($link = $customerLink($r->user_id)) <a href="{{ $link }}" class="mw-name text-reset">{{ $r->fullname }}</a> @else <span class="mw-name">{{ $r->fullname }}</span> @endif
-                                    <span class="mw-meta text-muted">{{ $r->plan_name }} · {{ $r->phone }}</span>
-                                </div>
-                                <div class="mw-end"><span class="text-muted">from</span> {{ $fmtDate($r->maturity_date_start) }}<br><span class="text-muted">until</span> {{ $fmtDate($r->maturity_date_end) }}</div>
-                            </div>
-                        @empty
-                            <div class="mw-empty text-muted">No plans maturing in the next 30 days.</div>
-                        @endforelse
-                    </div>
-                </div>
-            </div>
-        </div>
-
         {{-- Recent payments --}}
-        <div class="col-md-6 {{ $stats->can('customers') ? 'col-xl-4' : 'col-xl-6' }}">
+        <div class="col-md-6 col-xl-6">
             <div class="card h-100 mb-0">
                 <div class="card-body">
                     <div class="card-title-row">
@@ -374,60 +322,6 @@
                 </div>
             </div>
         </div>
-
-        @if ($stats->can('customers'))
-            {{-- Recently added customers --}}
-            <div class="col-md-6 col-xl-4">
-                <div class="card h-100 mb-0">
-                    <div class="card-body">
-                        <div class="card-title-row">
-                            <h5><i class="ri-group-line me-1" style="color:#b8862d"></i> Recently added customers</h5>
-                            <a href="{{ route('Customer.index') }}" class="small">View all <i class="ri-arrow-right-line"></i></a>
-                        </div>
-                        <div class="mw-list">
-                            @forelse ($lists['customers'] as $r)
-                                <div class="mw-row">
-                                    <span class="mw-avatar">{{ mb_substr($r->fullname ?? '?', 0, 1) }}</span>
-                                    <div class="mw-main">
-                                        <a href="{{ $customerLink($r->user_id) }}" class="mw-name text-reset">{{ $r->fullname }}</a>
-                                        <span class="mw-meta text-muted">{{ $r->plan_name ?? 'No plan' }} · {{ $r->phone }}</span>
-                                    </div>
-                                    <div class="mw-end text-muted">{{ $fmtDate($r->created_at) }}</div>
-                                </div>
-                            @empty
-                                <div class="mw-empty text-muted">No customers yet.</div>
-                            @endforelse
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            {{-- Incomplete signups --}}
-            <div class="col-md-6 col-xl-4" id="mw-incomplete">
-                <div class="card h-100 mb-0">
-                    <div class="card-body">
-                        <div class="card-title-row">
-                            <h5><i class="ri-user-unfollow-line text-info me-1"></i> Incomplete signups</h5>
-                            <span class="badge bg-info-subtle text-info">{{ $boxes['signups_incomplete'] }}</span>
-                        </div>
-                        <div class="mw-list">
-                            @forelse ($lists['incomplete'] as $r)
-                                <div class="mw-row">
-                                    <span class="mw-avatar">{{ mb_substr($r->fullname ?: '?', 0, 1) }}</span>
-                                    <div class="mw-main">
-                                        <span class="mw-name">{{ $r->fullname ?: 'Name not given' }}</span>
-                                        <span class="mw-meta text-muted">{{ $r->phone ?: '-' }} · stopped at: {{ $r->step_label }}</span>
-                                    </div>
-                                    <div class="mw-end text-muted">{{ $fmtDate($r->updated_at) }}</div>
-                                </div>
-                            @empty
-                                <div class="mw-empty text-muted">No incomplete signups.</div>
-                            @endforelse
-                        </div>
-                    </div>
-                </div>
-            </div>
-        @endif
 
         @include('backend.pages.dashboard._closed_plans')
 

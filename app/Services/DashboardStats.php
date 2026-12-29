@@ -152,16 +152,6 @@ class DashboardStats
             ->when($this->scopesCustomers(), fn ($q) => $q->where('u.created_by_staff_id', $this->userId));
     }
 
-    private static function stepLabel(?int $step): string
-    {
-        return match ($step) {
-            6 => 'Personal details saved',
-            7 => 'Plan chosen',
-            8 => 'Reached payment',
-            default => 'Phone verified',
-        };
-    }
-
     private static function paymentLabel(?string $type): string
     {
         return match ($type) {
@@ -182,6 +172,11 @@ class DashboardStats
 
         if ($this->can('customers')) {
             $b['customers_total'] = (clone $this->customers())->where('u.status', 1)->count();
+            // Registered customers with a running plan; the rest of the total have none (e.g. plan closed).
+            $b['customers_active'] = (clone $this->customers())->where('u.status', 1)
+                ->whereExists(fn ($q) => $q->selectRaw(1)->from('redemptions as r')
+                    ->whereColumn('r.user_id', 'u.id')->where('r.status', 1))
+                ->count();
             $b['customers_new'] = $this->inPeriod((clone $this->customers())->where('u.status', 1), 'u.created_at')->count();
             $b['signups_incomplete'] = (clone $this->customers())->whereNull('u.status')->count();
             $b['signups_incomplete_new'] = $this->inPeriod((clone $this->customers())->whereNull('u.status'), 'u.created_at')->count();
@@ -360,10 +355,6 @@ class DashboardStats
         $todayStr = $this->today->toDateString();
         $l = [];
 
-        $latestPlan = DB::raw('(SELECT r1.user_id, p.name AS plan_name FROM redemptions r1
-            JOIN plans p ON p.id = r1.plan_id
-            WHERE r1.id IN (SELECT MAX(id) FROM redemptions GROUP BY user_id)) as lp');
-
         $l['payments'] = $this->paidTransactions()
             ->leftJoin('users as u', 'u.id', '=', 't.user_id')
             ->leftJoin('users as s', 's.id', '=', 't.user_behalf')
@@ -383,23 +374,6 @@ class DashboardStats
             ->whereDate('ri.due_date_start', '<=', $this->today->copy()->addDays(7)->toDateString())
             ->orderBy('ri.due_date_end')->limit(8)->get($instalmentCols);
 
-        $l['overdue'] = (clone $this->activeInstalments())
-            ->join('plans as p', 'p.id', '=', 'r.plan_id')
-            ->where('ri.status', 'pending')
-            ->whereDate('ri.due_date_end', '<', $todayStr)
-            ->orderBy('ri.due_date_end')->limit(8)->get($instalmentCols)
-            ->map(function ($r) { $r->days_late = Carbon::parse($r->due_date_end)->diffInDays($this->today); return $r; });
-
-        $l['maturing'] = DB::table('redemptions as r')
-            ->join('users as u', 'u.id', '=', 'r.user_id')
-            ->join('plans as p', 'p.id', '=', 'r.plan_id')
-            ->when($this->scopesCustomers(), fn ($q) => $q->where('u.created_by_staff_id', $this->userId))
-            ->where('r.status', 1)
-            ->whereDate('r.maturity_date_start', '<=', $this->today->copy()->addDays(30)->toDateString())
-            ->whereDate('r.maturity_date_end', '>=', $todayStr)
-            ->orderBy('r.maturity_date_start')->limit(8)
-            ->get(['u.id as user_id', 'u.fullname', 'u.phone', 'p.name as plan_name', 'r.maturity_date_start', 'r.maturity_date_end']);
-
         $l['closed'] = DB::table('redemptions as r')
             ->join('users as u', 'u.id', '=', 'r.user_id')
             ->join('plans as p', 'p.id', '=', 'r.plan_id')
@@ -410,16 +384,6 @@ class DashboardStats
             ->get(['u.id as user_id', 'u.fullname', 'p.name as plan_name', 'r.closing_date', 'r.closing_amount', 'r.closing_remark']);
 
         if ($this->can('customers')) {
-            $l['customers'] = (clone $this->customers())->where('u.status', 1)
-                ->leftJoin($latestPlan, 'lp.user_id', '=', 'u.id')
-                ->orderByDesc('u.created_at')->limit(8)
-                ->get(['u.id as user_id', 'u.fullname', 'u.phone', 'u.created_at', 'lp.plan_name']);
-
-            $l['incomplete'] = (clone $this->customers())->whereNull('u.status')
-                ->orderByDesc('u.updated_at')->limit(8)
-                ->get(['u.id as user_id', 'u.fullname', 'u.phone', 'u.step', 'u.updated_at'])
-                ->map(function ($r) { $r->step_label = self::stepLabel($r->step === null ? null : (int) $r->step); return $r; });
-
             $l['occasions'] = $this->occasions();
         }
 

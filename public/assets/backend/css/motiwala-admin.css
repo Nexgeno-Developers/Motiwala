@@ -230,3 +230,7 @@ table.dataTable > thead > tr > th.sorting:after, table.dataTable > thead > tr > 
     .dataTables_wrapper .dataTables_filter input { min-width: 0; flex: 1; margin: 0 !important; }
     table.dataTable.table > tbody > tr > td { padding-left: .7rem; padding-right: .5rem; }
 }
+
+/* Customer list: tighter columns so # and Created Date both stay visible. */
+#basic-datatable1.table > thead > tr > th:not(.sorting):not(.sorting_asc):not(.sorting_desc),
+#basic-datatable1.table > tbody > tr:not(.child) > td:not(.dtr-control) { padding-left: .5rem; padding-right: .5rem; }

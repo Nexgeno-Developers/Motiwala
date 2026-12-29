@@ -134,14 +134,14 @@
             <table id="basic-datatable1" class="table dt-responsive nowrap w-100">
                 <thead>
                     <tr>
-                        <th>#</th>
+                        <th data-priority="5">#</th>
                         <th data-priority="1">Name</th>
-                        <th>Email</th>
+                        <th data-priority="6">Email</th>
                         <th data-priority="4">Mobile No</th>
-                        <th data-priority="3">Plan</th>
+                        <th data-priority="4">Plan</th>
                         <th>Created By</th>
                         {{-- <th>Plan Status</th> --}}
-                        <th>Date</th>
+                        <th data-priority="3">Created Date</th>
                         <th data-priority="2">Action</th> 
                     </tr>
                 </thead>
@@ -186,7 +186,13 @@
                     { data: 'plan', orderable: false},
                     { data: 'created_by_staff', orderable: false},
                     /*{ data: 'status', orderable: false},*/
-                    { data: 'created_at', orderable: false},
+                    { data: 'created_at', orderable: false, render: function (value, type) {
+                        // '2026-11-02 15:04:05' shown as '02 Nov 2026' with the time below it.
+                        var p = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2})/.exec(value || '');
+                        if (type !== 'display' || !p) { return value; }
+                        var months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+                        return p[3] + ' ' + months[p[2] - 1] + ' ' + p[1] + '<br><small class="text-muted">' + (p[4] % 12 || 12) + ':' + p[5] + (p[4] < 12 ? ' AM' : ' PM') + '</small>';
+                    }},
                     { data: 'action', name: 'action', orderable: false, searchable: false },
                 ],
                 dom: '<"row"<"col-md-6"l><"col-md-6"f>><"row"<"col-md-12"i>>tip',
