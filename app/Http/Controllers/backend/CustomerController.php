@@ -268,6 +268,8 @@ class CustomerController extends Controller
         // Calculate the starting serial number for the current page
         $startSerial = $records->firstItem();
 
+        $reasons = $this->incompleteReasons($records->whereNull('status')->pluck('id')->all());
+
         foreach ($records as $index => $row) {
 
             $serialNumber = $startSerial + $index;
@@ -301,7 +303,8 @@ class CustomerController extends Controller
     
             $plan_details = !empty($combinedPlans)
                 ? implode(', ', $combinedPlans)
-                : '<span class="badge bg-danger">Incomplete</span>';
+                : '<span class="badge bg-danger">Incomplete</span>'
+                    . (isset($reasons[$row->id]) ? '<br><small class="text-muted mw-reason" title="' . e($reasons[$row->id]) . '">' . e($reasons[$row->id]) . '</small>' : '');
 
 
             if (empty($combinedPlans)) {
@@ -356,13 +359,15 @@ class CustomerController extends Controller
             ->orderBy($orderColumn, $orderDirection)
             ->get();
 
+        $reasons = $this->incompleteReasons($customers->whereNull('status')->pluck('id')->all());
+
         $fileName = 'customers-' . now()->format('Y-m-d-His') . '.csv';
 
-        return response()->streamDownload(function () use ($customers) {
+        return response()->streamDownload(function () use ($customers, $reasons) {
             $output = fopen('php://output', 'w');
             // Excel recognizes UTF-8 text correctly when this byte-order mark is present.
             fwrite($output, "\xEF\xBB\xBF");
-            fputcsv($output, ['#', 'Name', 'Email', 'Mobile No', 'Referer Name', 'Plan', 'Created By', 'Date']);
+            fputcsv($output, ['#', 'Name', 'Email', 'Mobile No', 'Referer Name', 'Plan', 'Incomplete Reason', 'Created By', 'Date']);
 
             foreach ($customers as $index => $customer) {
                 fputcsv($output, [
@@ -372,6 +377,7 @@ class CustomerController extends Controller
                     $customer->phone,
                     $customer->referer_name,
                     $this->customerPlanText($customer),
+                    $reasons[$customer->id] ?? '',
                     $customer->created_by_staff ?: 'Self',
                     optional($customer->created_at)->format('Y-m-d H:i:s'),
                 ]);
@@ -459,6 +465,71 @@ class CustomerController extends Controller
         };
 
         return $query;
+    }
+
+    /**
+     * Where each unfinished signup stopped, as [user id => text].
+     * users.step: null until the details page is saved, 6 = details saved, 7+ = plan chosen.
+     */
+    private function incompleteReasons(array $userIds): array
+    {
+        if (!$userIds) {
+            return [];
+        }
+
+        $users = DB::table('users as u')
+            ->leftJoin('userdetails as d', 'd.user_id', '=', 'u.id')
+            ->whereIn('u.id', $userIds)
+            ->get(['u.id', 'u.step', DB::raw('d.ekyc IS NOT NULL as ekyc_done'), DB::raw('d.esign IS NOT NULL as esign_done')]);
+
+        // An attempt left before the PayU page has no temp_user_id, so it is matched by phone, from this signup on.
+        $payments = DB::table('users as u')
+            ->join('temp_transactions as tt', function ($join) {
+                $join->on('tt.temp_user_id', '=', 'u.id')
+                    ->orOn(fn ($or) => $or->whereNull('tt.temp_user_id')
+                        ->on('tt.phone', '=', 'u.phone')->on('tt.created_at', '>=', 'u.created_at'));
+            })
+            ->whereIn('u.id', $userIds)
+            ->orderBy('tt.id')
+            ->get(['u.id as user_id', 'tt.payment_status', 'tt.payment_response'])
+            ->groupBy('user_id');
+
+        return $users->mapWithKeys(function ($user) use ($payments) {
+            $step = (int) $user->step;
+            $reason = match (true) {
+                $step >= 7 && $user->esign_done => $this->unpaidReason($payments->get($user->id)),
+                $step >= 7 => 'Plan selected, e-sign not completed',
+                $step === 6 => 'Details filled, plan not selected',
+                (bool) $user->ekyc_done => 'Aadhaar verified, details not filled',
+                default => 'Mobile verified, Aadhaar not verified',
+            };
+            return [$user->id => $reason];
+        })->all();
+    }
+
+    /** Reason text for a signup that reached payment, from its PayU attempts (oldest first). */
+    private function unpaidReason($attempts): string
+    {
+        if (!$attempts) {
+            return 'E-sign done, payment not started';
+        }
+
+        $failed = $attempts->where('payment_status', 'unpaid')->last();
+        $failure = '';
+        if ($failed) {
+            $response = json_decode((string) $failed->payment_response, true) ?: [];
+            $message = trim((string) ($response['error_Message'] ?? ''));
+            $failure = match (true) {
+                ($response['unmappedstatus'] ?? '') === 'userCancelled' => 'Payment cancelled by customer',
+                $message !== '' && $message !== 'null' => 'Payment failed: ' . ucfirst(strtolower(rtrim($message, '.'))),
+                default => 'Payment failed',
+            };
+        }
+
+        if ($attempts->last()->payment_status === 'unpaid') {
+            return $failure;
+        }
+        return 'Payment started but not completed' . ($failure ? ' (earlier: ' . $failure . ')' : '');
     }
 
     private function customerPlanText($customer): string

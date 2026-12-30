@@ -237,3 +237,6 @@ table.dataTable > thead > tr > th.sorting:after, table.dataTable > thead > tr > 
 
 /* Referer under the mobile number in the customer list. */
 .mw-referer { display: inline-block; max-width: 150px; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
+
+/* Why a signup is incomplete, under its badge in the customer list. */
+.mw-reason { display: inline-block; max-width: 240px; margin-top: 3px; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }

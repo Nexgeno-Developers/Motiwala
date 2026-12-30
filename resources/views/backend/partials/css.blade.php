@@ -34,4 +34,4 @@
 
 
 <!-- Motiwala admin theme: keep this last -->
-<link rel="stylesheet" href="/assets/backend/css/motiwala-admin.css?v=1.0.6" />
+<link rel="stylesheet" href="/assets/backend/css/motiwala-admin.css?v=1.0.7" />
