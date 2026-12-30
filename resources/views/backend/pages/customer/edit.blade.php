@@ -36,6 +36,9 @@
                             <p class="card-text"><strong>Mobile : </strong>{{ $user->phone ?? '-'  }}</p>
                         </div>
                         <div class="col-md-4 mb-2">
+                            <p class="card-text"><strong>Referer Name : </strong>{{ $user->referer_name ?: 'NA' }}</p>
+                        </div>
+                        <div class="col-md-4 mb-2">
                             <p class="card-text"><strong>ULP ID (UID) : </strong>{{ ulp_id($user->id)  ?? '-' }}</p>
                         </div>
                         <div class="col-md-4 mb-2">

@@ -318,7 +318,7 @@ class CustomerController extends Controller
                 'id' => $serialNumber,
                 'name' => $row->fullname,
                 'email' => $row->email,
-                'phone' => $row->phone,
+                'phone' => e($row->phone) . ($row->referer_name ? '<br><small class="text-muted mw-referer" title="' . e($row->referer_name) . '">Ref: ' . e($row->referer_name) . '</small>' : ''),
                 'plan' => $plan_details,
                 'created_by_staff' => $row->created_by_staff ?: 'Self',
                 'created_at' => $row->created_at->format('Y-m-d H:i:s'),
@@ -362,7 +362,7 @@ class CustomerController extends Controller
             $output = fopen('php://output', 'w');
             // Excel recognizes UTF-8 text correctly when this byte-order mark is present.
             fwrite($output, "\xEF\xBB\xBF");
-            fputcsv($output, ['#', 'Name', 'Email', 'Mobile No', 'Plan', 'Created By', 'Date']);
+            fputcsv($output, ['#', 'Name', 'Email', 'Mobile No', 'Referer Name', 'Plan', 'Created By', 'Date']);
 
             foreach ($customers as $index => $customer) {
                 fputcsv($output, [
@@ -370,6 +370,7 @@ class CustomerController extends Controller
                     $customer->fullname,
                     $customer->email,
                     $customer->phone,
+                    $customer->referer_name,
                     $this->customerPlanText($customer),
                     $customer->created_by_staff ?: 'Self',
                     optional($customer->created_at)->format('Y-m-d H:i:s'),
@@ -389,18 +390,19 @@ class CustomerController extends Controller
             ->leftJoin('redemptions', 'users.id', '=', 'redemptions.user_id')
             ->leftJoin('plans', 'redemptions.plan_id', '=', 'plans.id')
             ->leftJoin('users as creator', 'users.created_by_staff_id', '=', 'creator.id')
-            ->select('users.id', 'users.fullname', 'users.email', 'users.phone', 'users.status', 'users.created_at', 'creator.fullname as created_by_staff',
+            ->select('users.id', 'users.fullname', 'users.email', 'users.phone', 'users.referer_name', 'users.status', 'users.created_at', 'creator.fullname as created_by_staff',
                 DB::raw("GROUP_CONCAT(plans.name ORDER BY redemptions.plan_id SEPARATOR ', ') as plan_names"),
                 DB::raw("GROUP_CONCAT(redemptions.status SEPARATOR ', ') as plan_status")
             )
-            ->groupBy('users.id', 'users.fullname', 'users.email', 'users.phone', 'users.status', 'users.created_at', 'creator.fullname');
+            ->groupBy('users.id', 'users.fullname', 'users.email', 'users.phone', 'users.referer_name', 'users.status', 'users.created_at', 'creator.fullname');
 
         $searchValue = $request->input('search.value');
         if (!empty($searchValue)) {
             $query->where(function ($query) use ($searchValue) {
                 $query->where('users.fullname', 'like', "%{$searchValue}%")
                     ->orWhere('users.email', 'like', "%{$searchValue}%")
-                    ->orWhere('users.phone', 'like', "%{$searchValue}%");
+                    ->orWhere('users.phone', 'like', "%{$searchValue}%")
+                    ->orWhere('users.referer_name', 'like', "%{$searchValue}%");
             });
         }
 

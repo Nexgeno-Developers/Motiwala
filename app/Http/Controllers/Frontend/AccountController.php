@@ -1857,6 +1857,7 @@ class AccountController extends Controller
             'nominee_phone' => 'nullable|regex:/^\d{10}$/',
             'nominee_address' => ['nullable', 'string', 'regex:/^[A-Za-z0-9\s,.\/\'&]+$/i', 'min:3', 'max:250'],
             'nominee_relation' => ['required', 'string', 'regex:/^[A-Za-z\s,.\'\/&]+$/', 'min:3', 'max:350'],
+            'referer_name' => ['nullable', 'string', 'max:100', 'regex:/^[\pL\pM\pN\s.,\'\/&()\-]+$/u'],
 
             'dob' => ['required', 'date', function ($attribute, $value, $fail) {
                 $dob = Carbon::parse($value);
@@ -1864,6 +1865,8 @@ class AccountController extends Controller
                     $fail('You must be at least 18 years old.');
                 }
             }],
+        ], [
+            'referer_name.regex' => 'Please enter a valid referer name.',
         ]);
 
         if ($validator->fails()) {
@@ -1919,6 +1922,7 @@ class AccountController extends Controller
                 DB::table('users')->where('id', $tempUserId)->update([
                     'fullname' => $request->input('fullname'),
                     'email' => $email,
+                    'referer_name' => trim((string) $request->input('referer_name')) ?: null,
                     'password' => bcrypt($phone),
                     'step' => 6,
                     'updated_at' => now(),

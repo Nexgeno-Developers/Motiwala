@@ -454,7 +454,7 @@
             @php
                 $user = DB::table('users')
                     ->where('id', Session::get('temp_user_id'))
-                    ->get(['salutation', 'first_name', 'last_name', 'fullname', 'email', 'phone'])
+                    ->get(['salutation', 'first_name', 'last_name', 'fullname', 'email', 'phone', 'referer_name'])
                     ->first();
                 $user_detail = DB::table('userdetails')
                     ->where('user_id', Session::get('temp_user_id'))
@@ -696,6 +696,14 @@
                     <input class="me-2" type="checkbox" name="residence_address_check"
                         id="residence_address_check" value="1" />
                     <label for="residence_address_check">As Per Residence address</label>
+                </div>
+
+                <div class="col-md-4">
+                    <div class="form-group mt-md-5 mt-3 adhar_field">
+                        <label class="pb-2" for="referer-name">Referer Name (Optional)</label>
+                        <input type="text" class="form-control" id="referer-name" name="referer_name" maxlength="100"
+                            placeholder="Please Enter Referer Name" value="{{ optional($user)->referer_name }}" />
+                    </div>
                 </div>
 
 
