@@ -556,59 +556,63 @@
                                 </div>
                             </div>
                         </div>
+                        {{-- Golden Treasure questions; the full list is in component/faq_goldentreasure --}}
                         <div class="accordion-item">
                             <h2 class="accordion-header" id="headingThree">
                                 <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse"
                                     data-bs-target="#collapseThree" aria-expanded="false" aria-controls="collapseThree">
-                                    Can I redeem and purchase before {{ env('PLAN_1') }} ?
+                                    Can I redeem and purchase before 11 months?
                                 </button>
                             </h2>
                             <div id="collapseThree" class="accordion-collapse collapse" aria-labelledby="headingThree"
                                 data-bs-parent="#accordionExample">
                                 <div class="accordion-body">
-                                    Enjoy ultimate flexibility with our plan—redeem and purchase before the 11-month period
-                                    ends.
-                                    Find your perfect piece early? Redeem your plan for a convenient purchase anytime.
-                                    Experience satisfaction with the freedom to acquire your favorite jewelry whenever
-                                    you're ready.
+                                    No, you cannot redeem the scheme before completing 11 months. If you redeem early, you will not be eligible for the scheme benefits or special discount on jewellery purchase.
                                 </div>
                             </div>
                         </div>
-
-                    <div class="accordion-item">
-                        <h2 class="accordion-header" id="headingFour">
-                            <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse"
-                                data-bs-target="#collapseFour" aria-expanded="false" aria-controls="collapseFour"> 
-                                If I pay for {{ env('PLAN_1') }}, when will I get special discount ? </button>
-                        </h2>
-                        <div id="collapseFour" class="accordion-collapse collapse" aria-labelledby="headingFour"
-                            data-bs-parent="#accordionExample">
-                            <div class="accordion-body">
-                                Complete 11 monthly payments to qualify for our exclusive discount offer. 
-                                Your dedication to our Golden Treasurer program will be rewarded with special savings on your purchase. 
-                                Enjoy the benefits of your commitment with this fantastic discount opportunity!
+                        <div class="accordion-item">
+                            <h2 class="accordion-header" id="headingFour">
+                                <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse"
+                                    data-bs-target="#collapseFour" aria-expanded="false" aria-controls="collapseFour">
+                                    If I pay for 11 months, when do I get the special discount?
+                                </button>
+                            </h2>
+                            <div id="collapseFour" class="accordion-collapse collapse" aria-labelledby="headingFour"
+                                data-bs-parent="#accordionExample">
+                                <div class="accordion-body">
+                                    After completing 11 monthly installments (365 days from enrollment), your 12th installment is absolutely <strong>FREE! FREE! FREE!</strong> The special discount — equal to 100% of your first installment value — is applied at the time of jewellery purchase in the 13th month.
+                                </div>
                             </div>
                         </div>
-                    </div>
-                    <div class="accordion-item">
-                        <h2 class="accordion-header" id="headingFive">
-                            <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse"
-                                data-bs-target="#collapseFive" aria-expanded="false" aria-controls="collapseFive">
-                                What other benefits you get? </button>
-                        </h2>
-                        <div id="collapseFive" class="accordion-collapse collapse" aria-labelledby="headingFive"
-                            data-bs-parent="#accordionExample">
-                            <div class="accordion-body">
-                                Our Golden Treasurer program offers more than just a discount.
-                                Experience personalized assistance from our dedicated team throughout your journey.
-                                Enjoy top-quality craftsmanship and excellent service standards with every piece.
-                                Our prompt responses to your queries ensure a seamless and satisfying shopping
-                                experience.
-
+                        <div class="accordion-item">
+                            <h2 class="accordion-header" id="headingFive">
+                                <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse"
+                                    data-bs-target="#collapseFive" aria-expanded="false" aria-controls="collapseFive">
+                                    What other benefits does the Golden Treasure program offer?
+                                </button>
+                            </h2>
+                            <div id="collapseFive" class="accordion-collapse collapse" aria-labelledby="headingFive"
+                                data-bs-parent="#accordionExample">
+                                <div class="accordion-body">
+                                    Beyond the discount, you receive personalized assistance from our dedicated team, top-quality certified craftsmanship, transparent pricing with no hidden fees, and prompt responses to all your queries for a seamless shopping experience.
+                                </div>
                             </div>
                         </div>
-                    </div>
-
+                        <div class="accordion-item">
+                            <h2 class="accordion-header" id="headingSix">
+                                <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse"
+                                    data-bs-target="#collapseSix" aria-expanded="false" aria-controls="collapseSix">
+                                    What happens if I miss an installment payment?
+                                </button>
+                            </h2>
+                            <div id="collapseSix" class="accordion-collapse collapse" aria-labelledby="headingSix"
+                                data-bs-parent="#accordionExample">
+                                <div class="accordion-body">
+                                    No need to worry. If you miss a payment, that installment will be carried forward to the following month.
+                                </div>
+                            </div>
+                        </div>
                     </div>
                 </div>
             </section>
